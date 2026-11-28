@@ -334,25 +334,27 @@ async function createOrder({
     const isPaid = normalizedStatus === "COMPLETED";
     const orderInsertRes = await client.query(
       `INSERT INTO public.orders (
-         idempotency_key,
-         status,
-         total_amount,
-         subtotal_amount,
-         discount_type,
-         discount_value,
-         discount_amount,
-         payment_method,
-         payment_status,
-         payment_reference,
-         paid_at,
-         created_by,
-         customer_id,
-         order_type,
-         table_number,
-         order_channel
-       )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
-       RETURNING *`,
+     idempotency_key,
+     status,
+     total_amount,
+     subtotal_amount,
+     discount_type,
+     discount_value,
+     discount_amount,
+     payment_method,
+     payment_status,
+     payment_reference,
+     paid_at,
+     created_by,
+     customer_id,
+     order_type,
+     table_number,
+     order_channel,
+     gst_rate,
+     gst_amount
+   )
+   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+   RETURNING *`,
       [
         cleanKey,
         normalizedStatus,
@@ -370,6 +372,8 @@ async function createOrder({
         normalizedOrderType,
         cleanTableNumber,
         cleanOrderChannel,
+        pricing.gstRate,
+        pricing.gstAmount,
       ],
     );
     const createdOrder = orderInsertRes.rows[0];
@@ -389,20 +393,22 @@ async function createOrder({
     for (const snap of pricing.lines) {
       const itemInsertRes = await client.query(
         `INSERT INTO public.order_items
-           (
-             order_id,
-             item_id,
-             item_name,
-             unit_price,
-             quantity,
-             line_total,
-             discount_type,
-             discount_value,
-             discount_amount,
-             taxable_amount
-           )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING *`,
+       (
+         order_id,
+         item_id,
+         item_name,
+         unit_price,
+         quantity,
+         line_total,
+         discount_type,
+         discount_value,
+         discount_amount,
+         taxable_amount,
+         gst_rate,
+         gst_amount
+       )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     RETURNING *`,
         [
           createdOrder.id,
           snap.itemId,
@@ -414,11 +420,12 @@ async function createOrder({
           snap.discountValue,
           snap.totalLineDiscount,
           snap.taxableAmount,
+          snap.gstRate,
+          snap.gstAmount,
         ],
       );
       insertedItems.push(itemInsertRes.rows[0]);
     }
-
     await client.query("COMMIT");
 
     return {

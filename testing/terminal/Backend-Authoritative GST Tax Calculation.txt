@@ -1,0 +1,105 @@
+1.Add per-item GST rate column to public.items:2 min.Run this SQL against inventory_postgres so each catalog item can carry its own gst_rate percentage (defaulting to 5.00 percent; adjust to 0.00 or 18.00 per item as needed):
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+ALTER TABLE public.items
+  ADD COLUMN IF NOT EXISTS gst_rate NUMERIC(5, 2) NOT NULL DEFAULT 5.00;
+"
+ALTER TABLE
+
+Verification: \d public.items shows gst_rate with default 5.00.
+
+=====
+ docker restart inventory_node_app && docker logs --tail 20 inventory_node_app
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT id, subtotal_amount, discount_amount, gst_rate, gst_amount, total_amount
+FROM public.orders
+ORDER BY id DESC
+LIMIT 3;
+"
+inventory_node_app
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+[nodemon] 3.1.14
+[nodemon] to restart at any time, enter `rs`
+[nodemon] watching path(s): *.*
+[nodemon] watching extensions: js,mjs,cjs,json
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+[nodemon] restarting due to changes...
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+ id | subtotal_amount | discount_amount | gst_rate | gst_amount | total_amount 
+----+-----------------+-----------------+----------+------------+--------------
+ 51 |           21.00 |            1.60 |     0.00 |       0.00 |        21.00
+ 50 |           40.00 |            5.00 |     0.00 |       0.00 |        40.00
+ 49 |           41.80 |            5.20 |     0.00 |       0.00 |        41.80
+(3 rows)
+
+docker restart inventory_node_app && docker logs --tail 20 inventory_node_app
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT id, subtotal_amount, discount_amount, gst_rate, gst_amount, total_amount
+FROM public.orders
+ORDER BY id DESC
+LIMIT 3;
+"
+ id | subtotal_amount | discount_amount | gst_rate | gst_amount | total_amount 
+----+-----------------+-----------------+----------+------------+--------------
+ 52 |           60.50 |            5.10 |     0.00 |       0.00 |        63.52
+ 51 |           21.00 |            1.60 |     0.00 |       0.00 |        21.00
+ 50 |           40.00 |            5.00 |     0.00 |       0.00 |        40.00
+(3 rows)
+
+==
+duplicate remove estimate total and fixing issue pricing.gstRate and pricing.gstAmount in VALUES(...)array
+grep -n "Estimated Subtotal:" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/orders/index.ejs
+161:          Estimated Subtotal: <strong id="estimated-total">$0.00</strong>
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ ^C
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ grep -n -A 25 "INSERT INTO public.orders"/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/orderModel.js
+336:      `INSERT INTO public.orders (
+337-         idempotency_key,
+338-         status,
+339-         total_amount,
+340-         subtotal_amount,
+341-         discount_type,
+342-         discount_value,
+343-         discount_amount,
+344-         payment_method,
+345-         payment_status,
+346-         payment_reference,
+347-         paid_at,
+348-         created_by,
+349-         customer_id,
+350-         order_type,
+351-         table_number,
+352-         order_channel
+353-       )
+354-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+355-       RETURNING *`,
+356-      [
+357-        cleanKey,
+358-        normalizedStatus,
+359-        pricing.totalAmount,
+360-        pricing.subtotalAmount,
+361-        pricing.discountType,
+
+this aboove got error with $18 mismatch array error
+then resolved by code proper and here is after restart docker here 53 got gst_rate and gst_amount
+ id | subtotal_amount | discount_amount | gst_rate | gst_amount | total_amount 
+----+-----------------+-----------------+----------+------------+--------------
+ 53 |           64.00 |            8.00 |     5.00 |       3.20 |        67.20
+ 52 |           60.50 |            5.10 |     0.00 |       0.00 |        63.52
+ 51 |           21.00 |            1.60 |     0.00 |       0.00 |        21.00
+(3 rows)
+
+think there is bug in calculating gst 
+The GST calculation for Order 53 is exact:
+Subtotal=$64.00,GST (5.00%)=64.00×0.05=$3.20,Total=64.00+3.20=$67.20
+Subtotal=$64.00,GST (5.00%)=64.00×0.05=$3.20,Total=64.00+3.

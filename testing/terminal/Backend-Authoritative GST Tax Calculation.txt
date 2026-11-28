@@ -103,3 +103,11 @@ think there is bug in calculating gst
 The GST calculation for Order 53 is exact:
 Subtotal=$64.00,GST (5.00%)=64.00×0.05=$3.20,Total=64.00+3.20=$67.20
 Subtotal=$64.00,GST (5.00%)=64.00×0.05=$3.20,Total=64.00+3.
+
+grep -rn "invoice" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/routes /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/routes/orderRouter.js:37:  "/:id/invoice",
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:286:    const invoiceData = await getOrderInvoiceById(orderId);
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:287:    if (!invoiceData) {
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:291:    return res.render("orders/invoice", {
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:292:      order: invoiceData.order,
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:293:      items: invoiceData.items,

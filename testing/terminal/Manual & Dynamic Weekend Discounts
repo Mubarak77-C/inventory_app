@@ -45,3 +45,48 @@ LIMIT 3;
  48 | TAKEAWAY   |              |               |           0.00 |            2.06 |           18.54 |        18.54
  47 | TAKEAWAY   |              |               |           0.00 |            0.00 |            0.00 |         2.00
 (3 rows)
+
+ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT id, order_type, table_number, discount_type, discount_value, discount_amount, subtotal_amount, total_amount
+FROM public.orders
+ORDER BY id DESC
+LIMIT 3;
+"
+ id | order_type | table_number | discount_type | discount_value | discount_amount | subtotal_amount | total_amount 
+----+------------+--------------+---------------+----------------+-----------------+-----------------+--------------
+ 50 | WALK_IN    | 5            |               |           0.00 |            5.00 |           40.00 |        40.00
+ 49 | WALK_IN    | 5            |               |           0.00 |            5.20 |           41.80 |        41.80
+ 48 | TAKEAWAY   |              |               |           0.00 |            2.06 |           18.54 |        18.54
+(3 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/orderModel.js
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "SELECT id, order_type, table_number, discount_amount, total_amount FROM public.orders ORDER BY id DESC LIMIT 3;"
+ id | order_type | table_number | discount_amount | total_amount 
+----+------------+--------------+-----------------+--------------
+ 50 | WALK_IN    | 5            |            5.00 |        40.00
+ 49 | WALK_IN    | 5            |            5.20 |        41.80
+ 48 | TAKEAWAY   |              |            2.06 |        18.54
+(3 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js
+node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/orderModel.js
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT order_id, item_id, item_name, quantity, unit_price, discount_type, discount_value, discount_amount, taxable_amount, line_total
+FROM public.order_items
+WHERE order_id = 50;
+"
+ order_id | item_id |      item_name       | quantity | unit_price | discount_type | discount_value | discount_amount | taxable_amount | line_total 
+----------+---------+----------------------+----------+------------+---------------+----------------+-----------------+----------------+------------
+       50 |      12 | Cold Brew Coffee Keg |        1 |      45.00 | FIXED         |           5.00 |            5.00 |          40.00 |      40.00
+(1 row)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT order_id, item_id, item_name, quantity, unit_price, discount_type, discount_value, discount_amount, taxable_amount, line_total
+FROM public.order_items
+WHERE order_id = 51;
+"
+ order_id | item_id |     item_name      | quantity | unit_price | discount_type | discount_value | discount_amount | taxable_amount | line_total 
+----------+---------+--------------------+----------+------------+---------------+----------------+-----------------+----------------+------------
+       51 |       6 | Flavored Iced Tea: |        1 |       2.00 | FIXED         |           1.00 |            1.00 |           1.00 |       1.00
+       51 |      14 | Kunafa             |        1 |      20.60 | FIXED         |           0.60 |            0.60 |          20.00 |      20.00
+(2 rows)

@@ -88,7 +88,7 @@
           <label>
             Item:
             <select name="itemId" class="item-select" required>
-              <option value="" data-price="0" data-stock="0" data-weekend="0" data-weekend-pct="0">-- Select an item --</option>
+              <option value="" data-price="0" data-stock="0" data-weekend="0" data-weekend-pct="0" data-gst-rate="5">-- Select an item --</option>
               <% (catalogItems || []).filter((item) => Number(item.stock_count) > 0).forEach((item) => { %>
                 <option
                   value="<%= item.id %>"
@@ -96,10 +96,11 @@
                   data-stock="<%= Number(item.stock_count) %>"
                   data-weekend="<%= item.is_weekend_special ? 1 : 0 %>"
                   data-weekend-pct="<%= Number(item.weekend_discount_pct || 0) %>"
+                  data-gst-rate="<%= Number(item.gst_rate ?? 5) %>"
                 >
-                  #<%= item.id %> — <%= item.name %> ($<%= Number(item.price).toFixed(2) %> | Stock: <%= item.stock_count %><%= item.is_weekend_special && Number(item.weekend_discount_pct) > 0 ? ' | Weekend ' + Number(item.weekend_discount_pct) + '% off' : '' %>)
+                #<%= item.id %> — <%= item.name %> ($<%= Number(item.price).toFixed(2) %> | Stock: <%= item.stock_count %><%= item.is_weekend_special && Number(item.weekend_discount_pct) > 0 ? ' | Weekend ' + Number(item.weekend_discount_pct) + '% off' : '' %>)                </option>
                 </option>
-              <% }) %>
+                <% }) %>
             </select>
           </label>
           <label>
@@ -151,11 +152,13 @@
           <button type="button" id="quick-pay-btn" class="btn-primary">Quick Payment</button>
         </div>
         <div>
-          Discount: <strong id="estimated-discount">$0.00</strong> · Net Subtotal: <strong id="estimated-total">$0.00</strong>
-        </div>
+            Discount: <strong id="estimated-discount">$0.00</strong>
+           · Net Subtotal: <strong id="estimated-total">$0.00</strong>
+           · GST: <strong id="estimated-gst">$0.00</strong>
+           · Grand Total: <strong id="estimated-grand-total">$0.00</strong>    
       </div>
 
-          Estimated Subtotal: <strong id="estimated-total">$0.00</strong>
+          <!-- Estimated Subtotal: <strong id="estimated-total">$0.00</strong> -->
         </div>
       </div>
     </form>
@@ -539,56 +542,94 @@
       return 0;
     }
 
+const estimatedGstEl = document.getElementById("estimated-gst");
+const estimatedGrandTotalEl = document.getElementById("estimated-grand-total");
 
-    function recalcSubtotal() {
-      let grossSum = 0;
-      let afterItemsSum = 0;
+function recalcSubtotal() {
+  let grossSum = 0;
+  const lineRowsData = [];
 
-      lineItemsContainer.querySelectorAll(".line-item").forEach((row) => {
-        const select = row.querySelector(".item-select");
-        const qtyInput = row.querySelector(".qty-input");
-        const discTypeEl = row.querySelector(".item-disc-type");
-        const discValEl = row.querySelector(".item-disc-val");
-        const preview = row.querySelector(".line-preview");
+  lineItemsContainer.querySelectorAll(".line-item").forEach((row) => {
+    const select = row.querySelector(".item-select");
+    const qtyInput = row.querySelector(".qty-input");
+    const discTypeEl = row.querySelector(".item-disc-type");
+    const discValEl = row.querySelector(".item-disc-val");
+    const preview = row.querySelector(".line-preview");
 
-        const option = select.options[select.selectedIndex];
-        const price = option ? Number(option.dataset.price || 0) : 0;
-        const isWknd = option && option.dataset.weekend === "1";
-        const wkndPct = option ? Number(option.dataset.weekendPct || 0) : 0;
-        const qty = Math.max(0, Number(qtyInput.value || 0));
-        const gross = price * qty;
+    const option = select.options[select.selectedIndex];
+    const price = option ? Number(option.dataset.price || 0) : 0;
+    const isWknd = option && option.dataset.weekend === "1";
+    const wkndPct = option ? Number(option.dataset.weekendPct || 0) : 0;
+    const rawGstRate = option && option.dataset.gstRate !== undefined
+      ? Number(option.dataset.gstRate)
+      : 5;
+    const gstRate = Number.isFinite(rawGstRate) && rawGstRate >= 0 ? rawGstRate : 5;
 
-        let lineDisc = computeLineDisc(
-          gross,
-          discTypeEl ? discTypeEl.value : "NONE",
-          discValEl ? discValEl.value : 0,
-        );
-        if (lineDisc === 0 && isWeekendNow && isWknd && wkndPct > 0) {
-          lineDisc = computeLineDisc(gross, "PERCENT", wkndPct);
-        }
+    const qty = Math.max(0, Number(qtyInput.value || 0));
+    const gross = price * qty;
 
-        const netLine = Math.max(0, gross - lineDisc);
-        grossSum += gross;
-        afterItemsSum += netLine;
-        preview.textContent =
-          lineDisc > 0
-            ? `$${netLine.toFixed(2)} (-$${lineDisc.toFixed(2)})`
-            : `$${netLine.toFixed(2)}`;
-      });
-
-      const orderDisc = computeLineDisc(
-        afterItemsSum,
-        orderDiscountTypeEl ? orderDiscountTypeEl.value : "NONE",
-        orderDiscountValueEl ? orderDiscountValueEl.value : 0,
-      );
-      const totalDiscount = (grossSum - afterItemsSum) + orderDisc;
-      const netTotal = Math.max(0, afterItemsSum - orderDisc);
-
-      if (estimatedDiscountEl) {
-        estimatedDiscountEl.textContent = "$" + totalDiscount.toFixed(2);
-      }
-      estimatedTotalEl.textContent = "$" + netTotal.toFixed(2);
+    let lineDisc = computeLineDisc(
+      gross,
+      discTypeEl ? discTypeEl.value : "NONE",
+      discValEl ? discValEl.value : 0,
+    );
+    if (lineDisc === 0 && isWeekendNow && isWknd && wkndPct > 0) {
+      lineDisc = computeLineDisc(gross, "PERCENT", wkndPct);
     }
+
+    const afterItemDiscount = Math.max(0, gross - lineDisc);
+    grossSum += gross;
+    lineRowsData.push({ preview, lineDisc, afterItemDiscount, gstRate });
+  });
+
+  const afterItemsSum = lineRowsData.reduce((acc, r) => acc + r.afterItemDiscount, 0);
+  const orderDisc = computeLineDisc(
+    afterItemsSum,
+    orderDiscountTypeEl ? orderDiscountTypeEl.value : "NONE",
+    orderDiscountValueEl ? orderDiscountValueEl.value : 0,
+  );
+
+  let allocatedOrderDisc = 0;
+  let gstSum = 0;
+
+  lineRowsData.forEach((r, idx) => {
+    let share = 0;
+    if (orderDisc > 0 && afterItemsSum > 0) {
+      if (idx === lineRowsData.length - 1) {
+        share = Math.max(0, orderDisc - allocatedOrderDisc);
+      } else {
+        share = Math.min(r.afterItemDiscount, (r.afterItemDiscount / afterItemsSum) * orderDisc);
+      }
+    }
+    allocatedOrderDisc += share;
+
+    const discountedLineSubtotal = Math.max(0, r.afterItemDiscount - share);
+    const lineGst = (discountedLineSubtotal * r.gstRate) / 100;
+    gstSum += lineGst;
+
+    const shownDisc = r.lineDisc + share;
+    r.preview.textContent =
+      shownDisc > 0
+        ? `$${discountedLineSubtotal.toFixed(2)} (-$${shownDisc.toFixed(2)})`
+        : `$${discountedLineSubtotal.toFixed(2)}`;
+  });
+
+  const netSubtotal = Math.max(0, afterItemsSum - orderDisc);
+  const totalDiscount = grossSum - netSubtotal;
+  const grandTotal = netSubtotal + gstSum;
+
+  if (estimatedDiscountEl) {
+    estimatedDiscountEl.textContent = "$" + totalDiscount.toFixed(2);
+  }
+  estimatedTotalEl.textContent = "$" + netSubtotal.toFixed(2);
+  if (estimatedGstEl) {
+    estimatedGstEl.textContent = "$" + gstSum.toFixed(2);
+  }
+  if (estimatedGrandTotalEl) {
+    estimatedGrandTotalEl.textContent = "$" + grandTotal.toFixed(2);
+  }
+}
+   
     function buildRowHtml() {
       const firstSelect = lineItemsContainer.querySelector(".item-select");
       const optionsHtml = firstSelect ? firstSelect.innerHTML : '<option value="">-- Select --</option>';

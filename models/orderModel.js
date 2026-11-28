@@ -1018,6 +1018,7 @@ function calculateOrderPricing({
   rawLines,
   orderDiscountType = null,
   orderDiscountValue = 0,
+  defaultGstRate = 5,
   now = new Date(),
 }) {
   const weekendActive = isWeekendDate(now);
@@ -1036,18 +1037,15 @@ function calculateOrderPricing({
     );
 
     let itemDiscount = 0;
-    let appliedSource = "NONE";
     let finalType = manualItem.discountType;
     let finalValue = manualItem.discountValue;
 
     if (manualItem.discountType === "FIXED") {
       itemDiscount = Math.min(lineGross, manualItem.discountValue);
-      appliedSource = "MANUAL_FIXED";
     } else if (manualItem.discountType === "PERCENT") {
       itemDiscount = Number(
         ((lineGross * manualItem.discountValue) / 100).toFixed(2),
       );
-      appliedSource = "MANUAL_PERCENT";
     } else if (
       weekendActive &&
       line.isWeekendSpecial &&
@@ -1057,7 +1055,6 @@ function calculateOrderPricing({
       itemDiscount = Number(((lineGross * pct) / 100).toFixed(2));
       finalType = "PERCENT";
       finalValue = pct;
-      appliedSource = "WEEKEND_SPECIAL";
     }
 
     itemDiscount = Number(Math.min(lineGross, itemDiscount).toFixed(2));
@@ -1072,7 +1069,6 @@ function calculateOrderPricing({
       discountType: finalType,
       discountValue: finalValue,
       discountAmount: itemDiscount,
-      discountSource: appliedSource,
       afterItemDiscount,
     };
   });
@@ -1097,8 +1093,9 @@ function calculateOrderPricing({
     Math.min(afterItemsSubtotal, orderDiscountAmount).toFixed(2),
   );
 
-  // Allocate order-level discount proportionally across lines so each line has exact taxable_amount
   let allocatedOrderDiscount = 0;
+  let gstTotal = 0;
+
   const finalLines = pricedLines.map((line, idx) => {
     let lineOrderShare = 0;
     if (orderDiscountAmount > 0 && afterItemsSubtotal > 0) {
@@ -1126,13 +1123,22 @@ function calculateOrderPricing({
     const taxableAmount = Number(
       Math.max(0, line.lineGross - totalLineDiscount).toFixed(2),
     );
-    const finalLineTotal = taxableAmount; // GST added in Phase 3
+    const rawRate =
+      line.gstRate !== undefined && line.gstRate !== null
+        ? Number(line.gstRate)
+        : Number(defaultGstRate);
+    const gstRate =
+      Number.isFinite(rawRate) && rawRate >= 0 ? Number(rawRate.toFixed(2)) : 0;
+    const gstAmount = Number(((taxableAmount * gstRate) / 100).toFixed(2));
+    const finalLineTotal = Number((taxableAmount + gstAmount).toFixed(2));
+    gstTotal = Number((gstTotal + gstAmount).toFixed(2));
 
     return {
       ...line,
-      lineOrderDiscount: lineOrderShare,
       totalLineDiscount,
       taxableAmount,
+      gstRate,
+      gstAmount,
       lineTotal: finalLineTotal.toFixed(2),
     };
   });
@@ -1143,6 +1149,9 @@ function calculateOrderPricing({
   const netBeforeTax = Number(
     Math.max(0, grossSubtotal - totalDiscountAmount).toFixed(2),
   );
+  const grandTotal = Number((netBeforeTax + gstTotal).toFixed(2));
+  const effectiveGstRate =
+    netBeforeTax > 0 ? Number(((gstTotal / netBeforeTax) * 100).toFixed(2)) : 0;
 
   return {
     weekendActive,
@@ -1150,9 +1159,10 @@ function calculateOrderPricing({
     discountType: orderDisc.discountType,
     discountValue: orderDisc.discountValue,
     discountAmount: totalDiscountAmount.toFixed(2),
-    orderDiscountAmount: orderDiscountAmount.toFixed(2),
     subtotalAmount: netBeforeTax.toFixed(2),
-    totalAmount: netBeforeTax.toFixed(2),
+    gstRate: effectiveGstRate.toFixed(2),
+    gstAmount: gstTotal.toFixed(2),
+    totalAmount: grandTotal.toFixed(2),
     lines: finalLines,
   };
 }

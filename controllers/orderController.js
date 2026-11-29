@@ -326,6 +326,31 @@ function normalizeOrderContext(body = {}) {
         : null,
   };
 }
+async function renderOrderInvoice(req, res, next) {
+  try {
+    const invoice = await getOrderInvoiceById(req.params.id);
+    if (!invoice) {
+      return res.status(404).send("Invoice not found.");
+    }
+
+    const restaurant = {
+      name: process.env.RESTAURANT_NAME || "Spice & Brew Bistro",
+      address:
+        process.env.RESTAURANT_ADDRESS ||
+        "123 MG Road, Camp, Pune, Maharashtra 411001",
+      phone: process.env.RESTAURANT_PHONE || "+91 98765 43210",
+      gstin: process.env.RESTAURANT_GSTIN || "27AABCS1429B1Z5",
+    };
+
+    return res.render("orders/invoice", {
+      order: invoice,
+      items: invoice.items || [],
+      restaurant,
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
 module.exports = {
   punchOrder,
   getOrders,
@@ -336,4 +361,5 @@ module.exports = {
   postReconcilePayment,
   getOrderInvoice,
   normalizeOrderContext,
+  renderOrderInvoice,
 };

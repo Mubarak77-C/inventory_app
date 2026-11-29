@@ -3,82 +3,400 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Invoice — Order #<%= order.id %></title>
+  <title>Tax Invoice #<%= order.id %> — <%= restaurant?.name || "Restaurant POS" %></title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #111827; }
-    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; }
-    .btn { padding: 0.45rem 0.85rem; border-radius: 6px; border: 1px solid #9ca3af; background: #f3f4f6; color: #111827; text-decoration: none; cursor: pointer; font-size: 0.92rem; }
-    .btn-primary { background: #111827; color: #fff; border-color: #111827; }
-    .invoice-box { border: 1px solid #d1d5db; border-radius: 8px; padding: 1.5rem; background: #fff; }
-    .header-grid { display: flex; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; border-bottom: 1px solid #e5e7eb; padding-bottom: 1rem; margin-bottom: 1.25rem; }
-    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
-    th, td { border-bottom: 1px solid #e5e7eb; padding: 0.6rem; text-align: left; }
-    th { background: #f9fafb; }
-    .num { text-align: right; }
-    .total-row td { font-weight: 700; font-size: 1.05rem; border-top: 2px solid #111827; border-bottom: none; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #f3f4f6;
+      color: #111827;
+      margin: 0;
+      padding: 1.5rem 1rem;
+    }
+    .toolbar {
+      max-width: 780px;
+      margin: 0 auto 1rem auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .btn {
+      padding: 0.5rem 0.9rem;
+      border-radius: 6px;
+      border: 1px solid #9ca3af;
+      background: #fff;
+      color: #111827;
+      font-size: 0.9rem;
+      cursor: pointer;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .btn-primary {
+      background: #111827;
+      color: #fff;
+      border-color: #111827;
+    }
+    .invoice-sheet {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 1.75rem 2rem;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    .header-box {
+      text-align: center;
+      border-bottom: 2px solid #111827;
+      padding-bottom: 1rem;
+      margin-bottom: 1.15rem;
+    }
+    .logo-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: #111827;
+      color: #fbbf24;
+      margin-bottom: 0.45rem;
+    }
+    .rest-name {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .rest-meta {
+      margin: 0.25rem 0 0 0;
+      font-size: 0.88rem;
+      color: #4b5563;
+      line-height: 1.4;
+    }
+    .doc-badge {
+      display: inline-block;
+      margin-top: 0.55rem;
+      padding: 0.2rem 0.75rem;
+      border: 1px solid #111827;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.2rem;
+      font-size: 0.88rem;
+    }
+    .meta-card {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+      line-height: 1.5;
+    }
+    .meta-card h4 {
+      margin: 0 0 0.35rem 0;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b7280;
+    }
+    table.items-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin-bottom: 1.1rem;
+    }
+    table.items-table th {
+      background: #111827;
+      color: #fff;
+      padding: 0.55rem 0.6rem;
+      text-align: left;
+      font-weight: 600;
+    }
+    table.items-table td {
+      padding: 0.55rem 0.6rem;
+      border-bottom: 1px solid #e5e7eb;
+      vertical-align: top;
+    }
+    .num { text-align: right !important; white-space: nowrap; }
+    .center { text-align: center !important; }
+    .sub-note {
+      display: block;
+      font-size: 0.76rem;
+      color: #065f46;
+      margin-top: 0.15rem;
+    }
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 1.2rem;
+      align-items: start;
+      margin-top: 0.5rem;
+    }
+    .payment-box {
+      font-size: 0.85rem;
+      color: #374151;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+      line-height: 1.55;
+    }
+    table.totals-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    table.totals-table td {
+      padding: 0.38rem 0.5rem;
+      border-bottom: 1px dashed #d1d5db;
+    }
+    table.totals-table tr.grand-row td {
+      border-top: 2px solid #111827;
+      border-bottom: 2px solid #111827;
+      font-size: 1.05rem;
+      font-weight: 800;
+      padding: 0.55rem 0.5rem;
+      background: #f9fafb;
+    }
+    .footer-box {
+      margin-top: 1.6rem;
+      padding-top: 1rem;
+      border-top: 1px dashed #9ca3af;
+      text-align: center;
+    }
+    .thank-you {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #111827;
+    }
+    .tiny-note {
+      margin: 0.3rem 0 0 0;
+      font-size: 0.76rem;
+      color: #6b7280;
+    }
     @media print {
-      .toolbar { display: none; }
-      body { margin: 0; max-width: 100%; }
-      .invoice-box { border: none; padding: 0; }
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none !important; }
+      .invoice-sheet {
+        border: none;
+        box-shadow: none;
+        padding: 0.4rem;
+        max-width: 100%;
+      }
     }
   </style>
 </head>
 <body>
   <div class="toolbar">
-    <a class="btn" href="/orders">&larr; Back to Orders</a>
+    <a class="btn" href="/orders">&larr; Back to Orders POS</a>
     <button type="button" class="btn btn-primary" onclick="window.print()">Print Invoice</button>
   </div>
 
-  <div class="invoice-box">
-    <div class="header-grid">
-      <div>
-        <h2 style="margin: 0 0 0.35rem;">POS Invoice — Order #<%= order.id %></h2>
-        <div><strong>Status:</strong> <%= order.status %> (<%= order.payment_status || "UNPAID" %>)</div>
-        <% if (order.payment_method) { %>
-          <div><strong>Payment Method:</strong> <%= order.payment_method %><%= order.payment_reference ? " · Ref: " + order.payment_reference : "" %></div>
+  <%
+    const lines = items || [];
+    const grossSum = lines.reduce((sum, line) => {
+      return sum + Number(line.unit_price || 0) * Number(line.quantity || 0);
+    }, 0);
+    const totalDiscount = Number(order.discount_amount || 0);
+    const netSubtotal = Number(order.subtotal_amount || Math.max(0, grossSum - totalDiscount));
+    const gstAmount = Number(order.gst_amount || 0);
+    const gstRate = Number(order.gst_rate || 0);
+    const grandTotal = Number(order.total_amount || (netSubtotal + gstAmount));
+    const billedByLabel = order.billed_by_name
+      ? `${order.billed_by_name} (#${order.created_by})`
+      : (order.created_by ? `Staff #${order.created_by}` : "POS Counter");
+  %>
+
+  <div class="invoice-sheet">
+    <!-- Custom Restaurant Header -->
+    <header class="header-box">
+      <div class="logo-wrap" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+          <path d="M7 2v20" />
+          <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+      </div>
+      <h1 class="rest-name"><%= restaurant?.name || "Spice & Brew Bistro" %></h1>
+      <p class="rest-meta">
+        <%= restaurant?.address || "123 MG Road, Camp, Pune, Maharashtra 411001" %><br />
+        Phone: <strong><%= restaurant?.phone || "+91 98765 43210" %></strong>
+        <% if (restaurant?.gstin) { %>
+          &nbsp;|&nbsp; GSTIN: <strong><%= restaurant.gstin %></strong>
         <% } %>
-        <div><strong>Date:</strong> <%= new Date(order.created_at).toLocaleString() %></div>
+      </p>
+      <span class="doc-badge">Tax Invoice</span>
+    </header>
+
+    <!-- Invoice & Customer Details -->
+    <section class="meta-grid">
+      <div class="meta-card">
+        <h4>Order &amp; Billing Details</h4>
+        <div><strong>Invoice No.:</strong> #INV-<%= String(order.id).padStart(5, "0") %></div>
+        <div>
+          <strong>Date:</strong>
+          <%= new Date(order.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) %>
+        </div>
+        <div>
+          <strong>Order Type:</strong> <%= order.order_type || "WALK_IN" %>
+          <% if ((order.order_type || "WALK_IN") === "WALK_IN" && order.table_number) { %>
+            &nbsp;(Table: <strong><%= order.table_number %></strong>)
+          <% } else if (order.order_type === "ONLINE" && order.order_channel) { %>
+            &nbsp;(Platform: <strong><%= order.order_channel %></strong>)
+          <% } %>
+        </div>
+        <div><strong>Billed By:</strong> <%= billedByLabel %></div>
       </div>
 
-      <div>
-        <h3 style="margin: 0 0 0.35rem;">Billed To</h3>
+      <div class="meta-card">
+        <h4>Customer Details</h4>
         <% if (order.customer_name) { %>
-          <div><strong><%= order.customer_name %></strong></div>
-          <% if (order.customer_phone) { %><div>Phone: <%= order.customer_phone %></div><% } %>
-          <% if (order.customer_email) { %><div>Email: <%= order.customer_email %></div><% } %>
-          <% if (order.customer_address_line1) { %><div><%= order.customer_address_line1 %></div><% } %>
-          <% if (order.customer_address_line2) { %><div><%= order.customer_address_line2 %></div><% } %>
-          <% if (order.customer_extra_details) { %><div><em>Notes / Details:</em> <%= order.customer_extra_details %></div><% } %>
+          <div><strong>Name:</strong> <%= order.customer_name %></div>
+          <% if (order.customer_phone) { %>
+            <div><strong>Phone:</strong> <%= order.customer_phone %></div>
+          <% } %>
+          <% if (order.customer_address_line1 || order.customer_address_line2) { %>
+            <div>
+              <strong>Address:</strong>
+              <%= [order.customer_address_line1, order.customer_address_line2].filter(Boolean).join(", ") %>
+            </div>
+          <% } %>
+          <% if (order.customer_extra_details) { %>
+            <div><strong>Notes:</strong> <%= order.customer_extra_details %></div>
+          <% } %>
         <% } else { %>
-          <div>Walk-in Guest</div>
+          <div><strong>Name:</strong> Walk-in Guest</div>
+          <div><strong>Contact:</strong> Counter Service</div>
         <% } %>
       </div>
-    </div>
+    </section>
 
-    <table>
+    <!-- Line Items Table -->
+    <table class="items-table">
       <thead>
         <tr>
+          <th style="width: 36px;">#</th>
           <th>Item</th>
           <th class="num">Unit Price</th>
-          <th class="num">Qty</th>
+          <th class="center">Qty</th>
+          <th class="num">Discount</th>
+          <th class="num">Taxable</th>
+          <th class="num">GST</th>
           <th class="num">Line Total</th>
         </tr>
       </thead>
       <tbody>
-        <% (items || []).forEach((line) => { %>
+        <% lines.forEach((line, index) => { %>
+          <%
+            const unitPrice = Number(line.unit_price || 0);
+            const qty = Number(line.quantity || 0);
+            const lineDisc = Number(line.discount_amount || 0);
+            const taxable = Number(line.taxable_amount ?? Math.max(0, unitPrice * qty - lineDisc));
+            const lineGstRate = Number(line.gst_rate || 0);
+            const lineGstAmt = Number(line.gst_amount || 0);
+            const lineTotal = Number(line.line_total || (taxable + lineGstAmt));
+          %>
           <tr>
-            <td><%= line.item_name %></td>
-            <td class="num">$<%= Number(line.unit_price).toFixed(2) %></td>
-            <td class="num"><%= line.quantity %></td>
-            <td class="num">$<%= Number(line.line_total).toFixed(2) %></td>
+            <td><%= index + 1 %></td>
+            <td>
+              <strong><%= line.item_name %></strong>
+              <% if (line.discount_type && Number(line.discount_value) > 0) { %>
+                <span class="sub-note">
+                  Discount: <%= line.discount_type === "PERCENT" ? Number(line.discount_value) + "% off" : "$" + Number(line.discount_value).toFixed(2) + " off" %>
+                </span>
+              <% } %>
+            </td>
+            <td class="num">$<%= unitPrice.toFixed(2) %></td>
+            <td class="center"><%= qty %></td>
+            <td class="num"><%= lineDisc > 0 ? "-$" + lineDisc.toFixed(2) : "$0.00" %></td>
+            <td class="num">$<%= taxable.toFixed(2) %></td>
+            <td class="num">
+              $<%= lineGstAmt.toFixed(2) %>
+              <span class="sub-note" style="color:#6b7280;">(<%= lineGstRate.toFixed(1) %>%)</span>
+            </td>
+            <td class="num"><strong>$<%= lineTotal.toFixed(2) %></strong></td>
           </tr>
         <% }) %>
-        <tr class="total-row">
-          <td colspan="3" class="num">Grand Total</td>
-          <td class="num">$<%= Number(order.total_amount).toFixed(2) %></td>
-        </tr>
       </tbody>
     </table>
+
+    <!-- Payment Info & Totals Breakdown -->
+    <section class="bottom-grid">
+      <div class="payment-box">
+        <div><strong>Order Status:</strong> <%= order.status %></div>
+        <div>
+          <strong>Payment Status:</strong>
+          <%= order.payment_status || "UNPAID" %>
+          <% if (order.payment_method) { %>
+            via <strong><%= order.payment_method %></strong>
+          <% } %>
+        </div>
+        <% if (order.payment_reference) { %>
+          <div><strong>Reference:</strong> <%= order.payment_reference %></div>
+        <% } %>
+        <% if (order.paid_at) { %>
+          <div>
+            <strong>Paid At:</strong>
+            <%= new Date(order.paid_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) %>
+          </div>
+        <% } %>
+      </div>
+
+      <table class="totals-table">
+        <tr>
+          <td>Gross Items Total</td>
+          <td class="num">$<%= grossSum.toFixed(2) %></td>
+        </tr>
+        <tr>
+          <td>
+            Total Discount
+            <% if (order.discount_type && Number(order.discount_value) > 0) { %>
+              (<%= order.discount_type === "PERCENT" ? Number(order.discount_value) + "%" : "$" + Number(order.discount_value).toFixed(2) %>)
+            <% } %>
+          </td>
+          <td class="num">-$<%= totalDiscount.toFixed(2) %></td>
+        </tr>
+        <tr>
+          <td>Net Taxable Subtotal</td>
+          <td class="num">$<%= netSubtotal.toFixed(2) %></td>
+        </tr>
+        <tr>
+          <td>GST Tax (<%= gstRate.toFixed(2) %>%)</td>
+          <td class="num">$<%= gstAmount.toFixed(2) %></td>
+        </tr>
+        <tr class="grand-row">
+          <td>Grand Total</td>
+          <td class="num">$<%= grandTotal.toFixed(2) %></td>
+        </tr>
+      </table>
+    </section>
+
+    <!-- Custom Footer -->
+    <footer class="footer-box">
+      <div class="thank-you">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+          <line x1="9" y1="9" x2="9.01" y2="9" />
+          <line x1="15" y1="9" x2="15.01" y2="9" />
+        </svg>
+        <span>Come Visit Again — Thank You!</span>
+      </div>
+      <p class="tiny-note">
+        This is a computer-generated POS tax invoice. Prices and GST calculated per line item.
+      </p>
+    </footer>
   </div>
 </body>
 </html>

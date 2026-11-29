@@ -945,8 +945,8 @@ async function editOrderItems({
 }
 
 async function getOrderInvoiceById(orderId) {
-  const id = Number(orderId);
-  if (!Number.isInteger(id) || id <= 0) {
+  const parsedId = Number(orderId);
+  if (!Number.isInteger(parsedId) || parsedId <= 0) {
     return null;
   }
 
@@ -955,13 +955,23 @@ async function getOrderInvoiceById(orderId) {
        o.id,
        o.idempotency_key,
        o.status,
+       o.subtotal_amount,
+       o.discount_type,
+       o.discount_value,
+       o.discount_amount,
+       o.gst_rate,
+       o.gst_amount,
        o.total_amount,
        o.payment_method,
        o.payment_status,
        o.payment_reference,
        o.paid_at,
        o.created_by,
+       u.username AS billed_by_name,
        o.created_at,
+       o.order_type,
+       o.table_number,
+       o.order_channel,
        o.customer_id,
        c.name AS customer_name,
        c.phone AS customer_phone,
@@ -971,8 +981,9 @@ async function getOrderInvoiceById(orderId) {
        c.extra_details AS customer_extra_details
      FROM public.orders o
      LEFT JOIN public.customers c ON c.id = o.customer_id
+     LEFT JOIN public.users u ON u.id = o.created_by
      WHERE o.id = $1`,
-    [id],
+    [parsedId],
   );
 
   if (orderRes.rowCount === 0) {
@@ -980,16 +991,36 @@ async function getOrderInvoiceById(orderId) {
   }
 
   const itemsRes = await pool.query(
-    `SELECT id, item_id, item_name, unit_price, quantity, line_total
+    `SELECT
+       id,
+       item_id,
+       item_name,
+       unit_price,
+       quantity,
+       discount_type,
+       discount_value,
+       discount_amount,
+       taxable_amount,
+       gst_rate,
+       gst_amount,
+       line_total
      FROM public.order_items
      WHERE order_id = $1
      ORDER BY id ASC`,
-    [id],
+    [parsedId],
   );
 
   return {
     order: orderRes.rows[0],
     items: itemsRes.rows,
+    restaurant: {
+      name: process.env.RESTAURANT_NAME || "Spice & Brew Bistro",
+      address:
+        process.env.RESTAURANT_ADDRESS ||
+        "123 MG Road, Camp, Pune, Maharashtra 411001",
+      phone: process.env.RESTAURANT_PHONE || "+91 98765 43210",
+      gstin: process.env.RESTAURANT_GSTIN || "27AABCS1429B1Z5",
+    },
   };
 }
 

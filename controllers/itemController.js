@@ -130,23 +130,33 @@ async function renderNewItemForm(req, res) {
   }
 }
 
+function normalizeItemName(rawName) {
+  return String(rawName ?? "")
+    .replace(/:+\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 async function createItem(req, res) {
   try {
-    const { name, description, category_id, price, stock_count } = req.body;
+    const { description, category_id, price, stock_count } = req.body;
+    const cleanName = normalizeItemName(req.body.name);
+    if (!cleanName) {
+      return res.status(400).send("Item name is required.");
+    }
 
-    if (!name || !category_id || price === undefined) {
+    if (!category_id || price === undefined) {
       return res.status(400).send("Missing required fields.");
     }
 
     if (Number(price) < 0) {
       return res.status(400).send("Price cannot be negative.");
     }
-    //semanctic search embedded
-    const textToEmbed = `${name} - ${description || ""}`;
+    // semantic search embedded
+    const textToEmbed = `${cleanName} - ${description || ""}`;
     const embedding = await generateEmbedding(textToEmbed);
 
     await itemModel.insertItem(
-      name,
+      cleanName,
       description || null,
       category_id,
       price,
@@ -192,9 +202,13 @@ async function renderEditItemForm(req, res) {
 async function updateItem(req, res) {
   try {
     const { id } = req.params;
-    const { name, description, category_id, price, stock_count } = req.body;
+    const { description, category_id, price, stock_count } = req.body;
+    const cleanName = normalizeItemName(req.body.name);
+    if (!cleanName) {
+      return res.status(400).send("Item name is required.");
+    }
 
-    if (!name || !category_id || price === undefined) {
+    if (!category_id || price === undefined) {
       return res.status(400).send("Missing required fields.");
     }
 
@@ -202,12 +216,12 @@ async function updateItem(req, res) {
       return res.status(400).send("Price cannot be negative.");
     }
 
-    const textToEmbed = `${name} - ${description || ""}`;
+    const textToEmbed = `${cleanName} - ${description || ""}`;
     const embedding = await generateEmbedding(textToEmbed);
 
     await itemModel.updateItem(
       id,
-      name,
+      cleanName,
       description || null,
       category_id,
       price,

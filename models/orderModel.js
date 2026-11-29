@@ -118,6 +118,13 @@ async function getOrderWithItemsById(clientOrPool, orderId) {
  * and writes the initial PENDING entry to order_status_history.
  */
 
+function normalizeItemName(rawName) {
+  return String(rawName ?? "")
+    .replace(/:+\s*$/, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 async function createOrder({
   idempotencyKey,
   items,

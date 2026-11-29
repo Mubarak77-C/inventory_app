@@ -108,3 +108,9 @@ SET item_name = regexp_replace(item_name, ':\s*$', '')
 WHERE order_id = 53 AND item_name LIKE '%:';
 "
 UPDATE 1
+
+grep -n "cleanItemName" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/orders/invoice.ejs
+docker restart inventory_node_app && docker logs --tail 20 inventory_node_app
+320:            const cleanItemName = String(line.item_name || "").replace(/:\s*$/, "").trim();
+332:              <strong><%= cleanItemName %></strong>
+inventory_node_app

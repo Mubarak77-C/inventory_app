@@ -83,3 +83,21 @@ restaurant is not defined
     at process.processTicksAndRejections (node:internal/process/task_queues:95:5) {
   path: '/app/views/orders/invoice.ejs'
 }
+
+#IMPROVING POS INVOICE AS PRO  
+Clean up the trailing colon on item #6 in PostgreSQL
+ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+UPDATE public.items
+SET name = regexp_replace(name, ':\s*$', '')
+WHERE name LIKE '%:';
+"
+UPDATE 1
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT id, name FROM public.items WHERE id = 6";
+ id |       name        
+----+-------------------
+  6 | Flavored Iced Tea
+(1 row)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ grep -n "@page" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/orders/invoice.ejs
+188:  @page {

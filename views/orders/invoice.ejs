@@ -185,16 +185,20 @@
       font-size: 0.76rem;
       color: #6b7280;
     }
-    @media print {
-      body { background: #fff; padding: 0; }
-      .toolbar { display: none !important; }
-      .invoice-sheet {
-        border: none;
-        box-shadow: none;
-        padding: 0.4rem;
-        max-width: 100%;
-      }
-    }
+  @page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+@media print {
+  body { background: #fff; padding: 0; }
+  .toolbar { display: none !important; }
+  .invoice-sheet {
+    border: none;
+    box-shadow: none;
+    padding: 0.4rem;
+    max-width: 100%;
+  }
+}
   </style>
 </head>
 <body>
@@ -217,6 +221,13 @@
       ? `${order.billed_by_name} (#${order.created_by})`
       : (order.created_by ? `Staff #${order.created_by}` : "POS Counter");
   %>
+  <%
+  const currency = (typeof restaurant !== "undefined" && restaurant && restaurant.currency)
+    || process.env.CURRENCY_SYMBOL
+    || "$";
+  const halfGstRate = (gstRate / 2).toFixed(2);
+  const halfGstAmt = (gstAmount / 2).toFixed(2);
+%>
 
   <div class="invoice-sheet">
     <!-- Custom Restaurant Header -->
@@ -379,9 +390,19 @@
           <td class="num">$<%= netSubtotal.toFixed(2) %></td>
         </tr>
         <tr>
-          <td>GST Tax (<%= gstRate.toFixed(2) %>%)</td>
-          <td class="num">$<%= gstAmount.toFixed(2) %></td>
-        </tr>
+  <td>GST Tax (<%= gstRate.toFixed(2) %>%)</td>
+  <td class="num"><%= currency %><%= gstAmount.toFixed(2) %></td>
+</tr>
+<% if (gstAmount > 0) { %>
+  <tr>
+    <td style="padding-left: 1.2rem; font-size: 0.82rem; color: #4b5563;">CGST (<%= halfGstRate %>%)</td>
+    <td class="num" style="font-size: 0.82rem; color: #4b5563;"><%= currency %><%= halfGstAmt %></td>
+  </tr>
+  <tr>
+    <td style="padding-left: 1.2rem; font-size: 0.82rem; color: #4b5563;">SGST (<%= halfGstRate %>%)</td>
+    <td class="num" style="font-size: 0.82rem; color: #4b5563;"><%= currency %><%= halfGstAmt %></td>
+  </tr>
+<% } %>
         <tr class="grand-row">
           <td>Grand Total</td>
           <td class="num">$<%= grandTotal.toFixed(2) %></td>

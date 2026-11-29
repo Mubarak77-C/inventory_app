@@ -101,3 +101,10 @@ SELECT id, name FROM public.items WHERE id = 6";
 
 ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ grep -n "@page" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/orders/invoice.ejs
 188:  @page {
+
+     docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+UPDATE public.order_items
+SET item_name = regexp_replace(item_name, ':\s*$', '')
+WHERE order_id = 53 AND item_name LIKE '%:';
+"
+UPDATE 1

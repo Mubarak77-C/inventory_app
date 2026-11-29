@@ -287,10 +287,19 @@ async function getOrderInvoice(req, res, next) {
     if (!invoiceData) {
       return res.status(404).send(`Order #${orderId} not found.`);
     }
+    const restaurant = invoiceData.restaurant || {
+      name: process.env.RESTAURANT_NAME || "Spice & Brew Bistro",
+      address:
+        process.env.RESTAURANT_ADDRESS ||
+        "123 MG Road, Camp, Pune, Maharashtra 411001",
+      phone: process.env.RESTAURANT_PHONE || "+91 98765 43210",
+      gstin: process.env.RESTAURANT_GSTIN || "27AABCS1429B1Z5",
+    };
 
     return res.render("orders/invoice", {
       order: invoiceData.order,
       items: invoiceData.items,
+      restaurant,
     });
   } catch (err) {
     return next(err);

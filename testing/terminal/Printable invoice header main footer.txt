@@ -1,0 +1,85 @@
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT *
+FROM public.users ORDER BY id DESC
+LIMIT 3;"
+LIMIT 3;"
+ id |  username  |                        password_hash                         |    role    |          created_at           
+----+------------+--------------------------------------------------------------+------------+-------------------------------
+  5 | superadmin | $2b$12$wmcdkCkO7zBpis/Vy7S1lu5q8QUlxUD.gbcdc/LaWJzS7yJSQNnwu | superadmin | 2026-11-22 15:05:13.182577+00
+  3 | cashier1   | $2b$12$wmxj.fF29UMWJSYZXA7jDePfIHjhsmv157vGlejxU2LUfEE3OnwZO | cashier    | 2026-11-20 16:56:08.272769+00
+  1 | admin      | $2b$12$3XqZx8nvO3iYFwPmxFnlFu1QgWfUaMXmCUzbUrHJMSocw7ZnX5kme | admin      | 2026-11-20 10:16:21.474759+00
+(3 rows)
+
+#to check previous feature applied for gst ,discount etc
+docker exec -i inventory_postgres psql -U my_user -d inventory_db << 'EOF'
+SELECT id, subtotal_amount, discount_type, discount_value, discount_amount, gst_rate, gst_amount, total_amount
+FROM public.orders WHERE id = 53;
+
+SELECT id, item_name, unit_price, quantity, discount_amount, taxable_amount, gst_rate, gst_amount, line_total
+FROM public.order_items WHERE order_id = 53 ORDER BY id;
+
+\d public.users
+EOF
+ id | subtotal_amount | discount_type | discount_value | discount_amount | gst_rate | gst_amount | total_amount 
+----+-----------------+---------------+----------------+-----------------+----------+------------+--------------
+ 53 |           64.00 |               |           0.00 |            8.00 |     5.00 |       3.20 |        67.20
+(1 row)
+
+ id |          item_name          | unit_price | quantity | discount_amount | taxable_amount | gst_rate | gst_amount | line_total 
+----+-----------------------------+------------+----------+-----------------+----------------+----------+------------+------------
+ 74 | Flavored Iced Tea:          |       2.00 |        1 |            1.00 |           1.00 |     5.00 |       0.05 |       1.05
+ 75 | Signature & Craft Cocktails |      70.00 |        1 |            7.00 |          63.00 |     5.00 |       3.15 |      66.15
+(2 rows)
+
+                                        Table "public.users"
+    Column     |           Type           | Collation | Nullable |              Default              
+---------------+--------------------------+-----------+----------+-----------------------------------
+ id            | integer                  |           | not null | nextval('users_id_seq'::regclass)
+ username      | character varying(100)   |           | not null | 
+ password_hash | text                     |           | not null | 
+ role          | character varying(50)    |           |          | 'admin'::character varying
+ created_at    | timestamp with time zone |           |          | now()
+Indexes:
+    "users_pkey" PRIMARY KEY, btree (id)
+    "users_username_key" UNIQUE CONSTRAINT, btree (username)
+Referenced by:
+    TABLE "customers" CONSTRAINT "customers_created_by_fkey" FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+    TABLE "order_status_history" CONSTRAINT "order_status_history_changed_by_fkey" FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE SET NULL
+    TABLE "orders" CONSTRAINT "orders_created_by_fkey" FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+
+#error
+grep -rn "invoice" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/routes /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/routes/orderRouter.js:37:  "/:id/invoice",
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:286:    const invoiceData = await getOrderInvoiceById(orderId);
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:287:    if (!invoiceData) {
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:291:    return res.render("orders/invoice", {
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:292:      order: invoiceData.order,
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:293:      items: invoiceData.items,
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:331:    const invoice = await getOrderInvoiceById(req.params.id);
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:332:    if (!invoice) {
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:345:    return res.render("orders/invoice", {
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:346:      order: invoice,
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/orderController.js:347:      items: invoice.items || [],
+
+docker restart inventory_node_app && docker logs --tail 20 inventory_node_app
+inventory_node_app
+    4|   <meta charset="UTF-8" />
+    5|   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ >> 6|   <title>Tax Invoice #<%= order.id %> — <%= restaurant?.name || "Restaurant POS" %></title>
+    7|   <style>
+    8|     * { box-sizing: border-box; }
+    9|     body {
+
+restaurant is not defined
+    at eval ("/app/views/orders/invoice.ejs":14:26)
+    at invoice (/app/node_modules/ejs/lib/cjs/ejs.js:649:23)
+    at tryHandleCache (/app/node_modules/ejs/lib/cjs/ejs.js:247:42)
+    at ejs.renderFile [as engine] (/app/node_modules/ejs/lib/cjs/ejs.js:422:12)
+    at View.render (/app/node_modules/express/lib/view.js:139:8)
+    at tryRender (/app/node_modules/express/lib/application.js:627:10)
+    at Function.render (/app/node_modules/express/lib/application.js:574:3)
+    at ServerResponse.render (/app/node_modules/express/lib/response.js:920:7)
+    at getOrderInvoice (/app/controllers/orderController.js:291:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5) {
+  path: '/app/views/orders/invoice.ejs'
+}

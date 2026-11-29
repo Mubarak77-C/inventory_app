@@ -228,13 +228,20 @@
           <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
         </svg>
       </div>
-      <h1 class="rest-name"><%= restaurant?.name || "Spice & Brew Bistro" %></h1>
-      <p class="rest-meta">
-        <%= restaurant?.address || "123 MG Road, Camp, Pune, Maharashtra 411001" %><br />
-        Phone: <strong><%= restaurant?.phone || "+91 98765 43210" %></strong>
-        <% if (restaurant?.gstin) { %>
-          &nbsp;|&nbsp; GSTIN: <strong><%= restaurant.gstin %></strong>
-        <% } %>
+      <%
+  const rest = typeof restaurant !== "undefined" && restaurant ? restaurant : {};
+  const restName = rest.name || "Spice & Brew Bistro";
+  const restAddress = rest.address || "123 MG Road, Camp, Pune, Maharashtra 411001";
+  const restPhone = rest.phone || "+91 98765 43210";
+  const restGstin = rest.gstin || "27AABCS1429B1Z5";
+%>
+<h1 class="rest-name"><%= restName %></h1>
+<p class="rest-meta">
+  <%= restAddress %><br />
+  Phone: <strong><%= restPhone %></strong>
+  <% if (restGstin) { %>
+    &nbsp;|&nbsp; GSTIN: <strong><%= restGstin %></strong>
+  <% } %>
       </p>
       <span class="doc-badge">Tax Invoice</span>
     </header>

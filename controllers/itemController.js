@@ -139,6 +139,21 @@ function normalizeItemName(rawName) {
 async function createItem(req, res) {
   try {
     const { description, category_id, price, stock_count } = req.body;
+    const isWeekendSpecial =
+      req.body.is_weekend_special === true ||
+      req.body.is_weekend_special === "true" ||
+      req.body.is_weekend_special === "on" ||
+      req.body.is_weekend_special === "1";
+
+    const parsedDiscountPct = Number(req.body.weekend_discount_pct ?? 0);
+    const weekendDiscountPct = Number.isFinite(parsedDiscountPct)
+      ? Math.min(100, Math.max(0, parsedDiscountPct))
+      : 0;
+
+    const parsedGstRate = Number(req.body.gst_rate ?? 0);
+    const gstRate = Number.isFinite(parsedGstRate)
+      ? Math.min(100, Math.max(0, parsedGstRate))
+      : 0;
     const cleanName = normalizeItemName(req.body.name);
     if (!cleanName) {
       return res.status(400).send("Item name is required.");
@@ -203,6 +218,21 @@ async function updateItem(req, res) {
   try {
     const { id } = req.params;
     const { description, category_id, price, stock_count } = req.body;
+    const isWeekendSpecial =
+      req.body.is_weekend_special === true ||
+      req.body.is_weekend_special === "true" ||
+      req.body.is_weekend_special === "on" ||
+      req.body.is_weekend_special === "1";
+
+    const parsedDiscountPct = Number(req.body.weekend_discount_pct ?? 0);
+    const weekendDiscountPct = Number.isFinite(parsedDiscountPct)
+      ? Math.min(100, Math.max(0, parsedDiscountPct))
+      : 0;
+
+    const parsedGstRate = Number(req.body.gst_rate ?? 0);
+    const gstRate = Number.isFinite(parsedGstRate)
+      ? Math.min(100, Math.max(0, parsedGstRate))
+      : 0;
     const cleanName = normalizeItemName(req.body.name);
     if (!cleanName) {
       return res.status(400).send("Item name is required.");

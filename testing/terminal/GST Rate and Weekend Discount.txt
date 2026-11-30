@@ -1,0 +1,991 @@
+r -d inventory_db -c "
+SELECT id, name, gst_rate, is_weekend_special, weekend_discount_pct
+FROM public.items ORDER BY id DESC LIMIT 5;
+"
+ id |    name     | gst_rate | is_weekend_special | weekend_discount_pct 
+----+-------------+----------+--------------------+----------------------
+ 22 | corn pizza  |     0.00 | f                  |                 0.00
+ 21 | pizza sweet |     0.00 | f                  |                 0.00
+ 20 | stock       |     5.00 | f                  |                 0.00
+ 19 | Milk        |     5.00 | f                  |                 0.00
+ 18 | Tea         |     5.00 | f                  |                 0.00
+(5 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ ^C
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js:167
+    const isWeekendSpecial =
+          ^
+
+SyntaxError: Identifier 'isWeekendSpecial' has already been declared
+    at wrapSafe (node:internal/modules/cjs/loader:1861:18)
+    at checkSyntax (node:internal/main/check_syntax:76:3)
+
+Node.js v24.20.0
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ updateItem
+updateItem: command not found
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/itemModel.js
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ ^C
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker restart inventory_node_app && docker logs --tail 20 inventory_node_app
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT id, name, gst_rate, is_weekend_special, weekend_discount_pct
+FROM public.items ORDER BY id DESC LIMIT 5;
+"
+inventory_node_app
+SyntaxError: Identifier 'isWeekendSpecial' has already been declared
+    at internalCompileFunction (node:internal/vm:76:18)
+    at wrapSafe (node:internal/modules/cjs/loader:1283:20)
+    at Module._compile (node:internal/modules/cjs/loader:1328:27)
+    at Module._extensions..js (node:internal/modules/cjs/loader:1422:10)
+    at Module.load (node:internal/modules/cjs/loader:1203:32)
+    at Module._load (node:internal/modules/cjs/loader:1019:12)
+    at Module.require (node:internal/modules/cjs/loader:1231:19)
+    at require (node:internal/modules/helpers:177:18)
+    at Object.<anonymous> (/app/routes/itemRouter.js:3:24)
+    at Module._compile (node:internal/modules/cjs/loader:1364:14)
+
+Node.js v18.20.8
+[nodemon] app crashed - waiting for file changes before starting...
+[nodemon] restarting due to changes...
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+ id |    name     | gst_rate | is_weekend_special | weekend_discount_pct 
+----+-------------+----------+--------------------+----------------------
+ 22 | corn pizza  |     0.00 | f                  |                 0.00
+ 21 | pizza sweet |     0.00 | f                  |                 0.00
+ 20 | stock       |     5.00 | f                  |                 0.00
+ 19 | Milk        |     5.00 | f                  |                 0.00
+ 18 | Tea         |     5.00 | f                  |                 0.00
+(5 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js
+grep -n 'name="gst_rate"\|name="weekend_discount_pct"\|name="is_weekend_special"' /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/editItem.ejs
+63:      name="gst_rate"
+75:      name="weekend_discount_pct"
+84:        name="is_weekend_special"
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ grep -rn --exclude-dir=node_modules "isWeekendSpecial" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js:151:    const rawWeekend = is_weekend_special ?? req.body.isWeekendSpecial;
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js:152:    const isWeekendSpecial =
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js:195:      isWeekendSpecial,
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js:247:    const isWeekendSpecial =
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js:287:      isWeekendSpecial,
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/orderModel.js:327:        isWeekendSpecial: Boolean(dbItem.is_weekend_special),
+/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/orderModel.js:1096:      line.isWeekendSpecial &&
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ nl -ba /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/routes/itemRouter.js | sed -n '1,15p'
+grep -n "isWeekendSpecial" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js
+     1  // routes/itemRouter.js
+     2  const { Router } = require("express");
+     3  const itemController = require("../controllers/itemController");
+     4  const multer = require("multer");
+     5  const {
+     6    generateItemDescription,
+     7    suggestCategory,
+     8  } = require("../services/geminiService");
+     9  const categoryModel = require("../models/categoryModel");
+    10  const { requireAdmin } = require("../middleware/authMiddleware");
+    11
+    12  const router = Router();
+    13  const upload = multer({ storage: multer.memoryStorage() });
+    14
+    15  // Public read & AI/report routes (must stay ABOVE any /:id routes)
+151:    const rawWeekend = is_weekend_special ?? req.body.isWeekendSpecial;
+152:    const isWeekendSpecial =
+195:      isWeekendSpecial,
+247:    const isWeekendSpecial =
+287:      isWeekendSpecial,
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/routes/itemRouter.js
+node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker logs --tail 25 inventory_node_app
+    at require (node:internal/modules/helpers:177:18)
+    at Object.<anonymous> (/app/routes/itemRouter.js:3:24)
+    at Module._compile (node:internal/modules/cjs/loader:1364:14)
+
+Node.js v18.20.8
+[nodemon] app crashed - waiting for file changes before starting...
+[nodemon] restarting due to changes...
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+[nodemon] 3.1.14
+[nodemon] to restart at any time, enter `rs`
+[nodemon] watching path(s): *.*
+[nodemon] watching extensions: js,mjs,cjs,json
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ nl -ba /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js | sed -n '140,295p'
+   140    try {
+   141      const {
+   142        description,
+   143        category_id,
+   144        price,
+   145        stock_count,
+   146        gst_rate,
+   147        weekend_discount_pct,
+   148        is_weekend_special,
+   149      } = req.body;
+   150
+   151      const rawWeekend = is_weekend_special ?? req.body.isWeekendSpecial;
+   152      const isWeekendSpecial =
+   153        rawWeekend === true ||
+   154        rawWeekend === "true" ||
+   155        rawWeekend === "on" ||
+   156        rawWeekend === "1";
+   157
+   158      const rawDiscount =
+   159        weekend_discount_pct ?? req.body.weekendDiscountPct ?? 0;
+   160      const parsedDiscountPct = Number(rawDiscount);
+   161      const weekendDiscountPct = Number.isFinite(parsedDiscountPct)
+   162        ? Math.min(100, Math.max(0, parsedDiscountPct))
+   163        : 0;
+   164
+   165      const rawGst = gst_rate ?? req.body.gstRate ?? 0;
+   166      const parsedGstRate = Number(rawGst);
+   167      const gstRate = Number.isFinite(parsedGstRate)
+   168        ? Math.min(100, Math.max(0, parsedGstRate))
+   169        : 0;
+   170
+   171      const cleanName = normalizeItemName(req.body.name);
+   172      if (!cleanName) {
+   173        return res.status(400).send("Item name is required.");
+   174      }
+   175
+   176      if (!category_id || price === undefined) {
+   177        return res.status(400).send("Missing required fields.");
+   178      }
+   179
+   180      if (Number(price) < 0) {
+   181        return res.status(400).send("Price cannot be negative.");
+   182      }
+   183
+   184      // semantic search embedded
+   185      const textToEmbed = `${cleanName} - ${description || ""}`;
+   186      const embedding = await generateEmbedding(textToEmbed);
+   187
+   188      await itemModel.insertItem(
+   189        cleanName,
+   190        description || null,
+   191        category_id,
+   192        price,
+   193        stock_count || 0,
+   194        embedding,
+   195        isWeekendSpecial,
+   196        weekendDiscountPct,
+   197        gstRate,
+   198      );
+   199      res.redirect("/items");
+   200    } catch (err) {
+   201      console.error("Error in itemController (POST):", err);
+   202      res.status(500).send("Internal Server Error");
+   203    }
+   204  }
+   205
+   206  async function renderEditItemForm(req, res) {
+   207    try {
+   208      const { id } = req.params;
+   209      const [item, categories, similarItems] = await Promise.all([
+   210        itemModel.getItemById(id),
+   211        categoryModel.getAllCategories(),
+   212        itemModel.getSimilarItems(id, 3),
+   213      ]);
+   214
+   215      if (!item) {
+   216        return res.status(404).render("404", {
+   217          title: "Item Not Found",
+   218          heading: "Item Not Found",
+   219          message: `Item #${id} does not exist.`,
+   220        });
+   221      }
+   222
+   223      res.render("editItem", {
+   224        item,
+   225        categories,
+   226        similarItems,
+   227        title: "Edit Item",
+   228      });
+   229    } catch (err) {
+   230      console.error("Error in itemController (renderEditItemForm):", err);
+   231      res.status(500).send("Internal Server Error");
+   232    }
+   233  }
+   234
+   235  async function updateItem(req, res) {
+   236    try {
+   237      const { id } = req.params;
+   238      const {
+   239        description,
+   240        category_id,
+   241        price,
+   242        stock_count,
+   243        gst_rate,
+   244        weekend_discount_pct,
+   245        is_weekend_special,
+   246      } = req.body;
+   247      const isWeekendSpecial =
+   248        req.body.is_weekend_special === true ||
+   249        req.body.is_weekend_special === "true" ||
+   250        req.body.is_weekend_special === "on" ||
+   251        req.body.is_weekend_special === "1";
+   252
+   253      const parsedDiscountPct = Number(req.body.weekend_discount_pct ?? 0);
+   254      const weekendDiscountPct = Number.isFinite(parsedDiscountPct)
+   255        ? Math.min(100, Math.max(0, parsedDiscountPct))
+   256        : 0;
+   257
+   258      const parsedGstRate = Number(req.body.gst_rate ?? 0);
+   259      const gstRate = Number.isFinite(parsedGstRate)
+   260        ? Math.min(100, Math.max(0, parsedGstRate))
+   261        : 0;
+   262
+   263      const cleanName = normalizeItemName(req.body.name);
+   264      if (!cleanName) {
+   265        return res.status(400).send("Item name is required.");
+   266      }
+   267
+   268      if (!category_id || price === undefined) {
+   269        return res.status(400).send("Missing required fields.");
+   270      }
+   271
+   272      if (Number(price) < 0) {
+   273        return res.status(400).send("Price cannot be negative.");
+   274      }
+   275
+   276      const textToEmbed = `${cleanName} - ${description || ""}`;
+   277      const embedding = await generateEmbedding(textToEmbed);
+   278
+   279      await itemModel.updateItem(
+   280        id,
+   281        cleanName,
+   282        description || null,
+   283        category_id,
+   284        price,
+   285        stock_count || 0,
+   286        embedding,
+   287        isWeekendSpecial,
+   288        weekendDiscountPct,
+   289        gstRate,
+   290      );
+   291
+   292      res.redirect("/items");
+   293    } catch (err) {
+   294      console.error("Error in itemController (PUT):", err);
+   295      res.status(500).send("Internal Server Error");
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js
+node --check /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/routes/itemRouter.js
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ grep -n "isWeekendSpecial\|weekendDiscountPct\|gstRate" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js
+151:    const rawWeekend = is_weekend_special ?? req.body.isWeekendSpecial;
+152:    const isWeekendSpecial =
+159:      weekend_discount_pct ?? req.body.weekendDiscountPct ?? 0;
+161:    const weekendDiscountPct = Number.isFinite(parsedDiscountPct)
+165:    const rawGst = gst_rate ?? req.body.gstRate ?? 0;
+167:    const gstRate = Number.isFinite(parsedGstRate)
+195:      isWeekendSpecial,
+196:      weekendDiscountPct,
+197:      gstRate,
+247:    const isWeekendSpecial =
+254:    const weekendDiscountPct = Number.isFinite(parsedDiscountPct)
+259:    const gstRate = Number.isFinite(parsedGstRate)
+287:      isWeekendSpecial,
+288:      weekendDiscountPct,
+289:      gstRate,
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ nl -ba /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/controllers/itemController.js | sed -n '1,140p;290,$p'
+     1  // controllers/itemController.js
+     2  const itemModel = require("../models/itemModel");
+     3  const categoryModel = require("../models/categoryModel");
+     4  const {
+     5    generateRestockAdvice,
+     6    askInventoryAssistant,
+     7    extractItemFromImage,
+     8    generateEmbedding,
+     9  } = require("../services/geminiService");
+    10
+    11  const { generateInventoryPDF } = require("../services/pdfService");
+    12
+    13  async function getItemsList(req, res) {
+    14    try {
+    15      const searchTerm = req.query.search || "";
+    16      const selectedCategory = req.query.category || "";
+    17      const maxPrice = req.query.maxPrice || "";
+    18      const page = parseInt(req.query.page, 10) || 1;
+    19      const limit = 10;
+    20      const offset = (page - 1) * limit;
+    21
+    22      let items = [];
+    23      let totalItems = 0;
+    24      let totalPages = 1;
+    25
+    26      if (searchTerm.trim() !== "") {
+    27        const queryEmbedding = await generateEmbedding(searchTerm);
+    28        if (queryEmbedding) {
+    29          items = await itemModel.semanticSearchItems(
+    30            queryEmbedding,
+    31            searchTerm,
+    32            selectedCategory,
+    33            maxPrice,
+    34          );
+    35          totalItems = items.length;
+    36          totalPages = 1;
+    37        } else {
+    38          items = await itemModel.getFilteredItems(
+    39            searchTerm,
+    40            selectedCategory,
+    41            maxPrice,
+    42            limit,
+    43            offset,
+    44          );
+    45          totalItems = await itemModel.getFilteredItemCount(
+    46            searchTerm,
+    47            selectedCategory,
+    48            maxPrice,
+    49          );
+    50          totalPages = Math.ceil(totalItems / limit) || 1;
+    51        }
+    52      } else {
+    53        items = await itemModel.getFilteredItems(
+    54          "",
+    55          selectedCategory,
+    56          maxPrice,
+    57          limit,
+    58          offset,
+    59        );
+    60        totalItems = await itemModel.getFilteredItemCount(
+    61          "",
+    62          selectedCategory,
+    63          maxPrice,
+    64        );
+    65        totalPages = Math.ceil(totalItems / limit) || 1;
+    66      }
+    67
+    68      const allItems = await itemModel.getAllItems();
+    69      const categories = await categoryModel.getAllCategories();
+    70
+    71      const totalInventoryValue = allItems.reduce((sum, item) => {
+    72        return sum + Number(item.price) * Number(item.stock_count || 0);
+    73      }, 0);
+    74
+    75      const categoryData = categories.map((cat) => {
+    76        const catItems = allItems.filter((i) => i.category_id === cat.id);
+    77        const stockSum = catItems.reduce(
+    78          (acc, i) => acc + Number(i.stock_count || 0),
+    79          0,
+    80        );
+    81        const valueSum = catItems.reduce(
+    82          (acc, i) => acc + Number(i.price) * Number(i.stock_count || 0),
+    83          0,
+    84        );
+    85        return {
+    86          name: cat.name,
+    87          count: catItems.length,
+    88          stock: stockSum,
+    89          value: valueSum,
+    90        };
+    91      });
+    92
+    93      const queryParams = new URLSearchParams();
+    94      if (searchTerm.trim()) queryParams.set("search", searchTerm.trim());
+    95      if (selectedCategory) queryParams.set("category", selectedCategory);
+    96      if (maxPrice !== "") queryParams.set("maxPrice", maxPrice);
+    97      const filterQuery = queryParams.toString()
+    98        ? `&${queryParams.toString()}`
+    99        : "";
+   100
+   101      res.render("index", {
+   102        items,
+   103        categories,
+   104        selectedCategory,
+   105        maxPrice,
+   106        filterQuery,
+   107        totalInventoryValue,
+   108        searchTerm,
+   109        currentPage: page,
+   110        totalPages,
+   111        title: "Inventory Dashboard",
+   112        categoryData,
+   113      });
+   114    } catch (err) {
+   115      console.error("Error in itemController (getItemsList):", err);
+   116      res.status(500).send("Internal Server Error");
+   117    }
+   118  }
+   119
+   120  async function renderNewItemForm(req, res) {
+   121    try {
+   122      const categories = await categoryModel.getAllCategories();
+   123      res.render("newItem", {
+   124        categories,
+   125        title: "Add New Item", // <-- Passed here
+   126      });
+   127    } catch (err) {
+   128      console.error("Error in itemController (renderNewItemForm):", err);
+   129      res.status(500).send("Internal Server Error");
+   130    }
+   131  }
+   132
+   133  function normalizeItemName(rawName) {
+   134    return String(rawName ?? "")
+   135      .replace(/:+\s*$/, "")
+   136      .replace(/\s+/g, " ")
+   137      .trim();
+   138  }
+   139  async function createItem(req, res) {
+   140    try {
+   290      );
+   291
+   292      res.redirect("/items");
+   293    } catch (err) {
+   294      console.error("Error in itemController (PUT):", err);
+   295      res.status(500).send("Internal Server Error");
+   296    }
+   297  }
+   298
+   299  async function deleteItem(req, res) {
+   300    try {
+   301      const { id } = req.params;
+   302      await itemModel.deleteItem(id);
+   303      res.redirect("/items");
+   304    } catch (err) {
+   305      console.error("Error in itemController (DELETE):", err);
+   306      res.status(500).send("Internal Server Error");
+   307    }
+   308  }
+   309
+   310  async function getRestockAdvisorReport(req, res) {
+   311    try {
+   312      // Fetch items where stock is 5 or less
+   313      const allItems = await itemModel.getAllItems();
+   314      const lowStockItems = allItems.filter(
+   315        (item) => Number(item.stock_count) <= 5,
+   316      );
+   317
+   318      if (lowStockItems.length === 0) {
+   319        return res.render("restockAdvisor", {
+   320          title: "AI Restock Advisor",
+   321          report:
+   322            "🎉 Great news! All inventory items are currently at healthy stock levels. No restock needed.",
+   323          lowStockItems: [],
+   324        });
+   325      }
+   326
+   327      const report = await generateRestockAdvice(lowStockItems);
+   328
+   329      res.render("restockAdvisor", {
+   330        title: "AI Restock Advisor",
+   331        report,
+   332        lowStockItems,
+   333      });
+   334    } catch (err) {
+   335      console.error("Error in restock advisor controller:", err);
+   336      res.status(500).send("Internal Server Error");
+   337    }
+   338  }
+   339
+   340  // tracking chatbot and render save to table history_chat
+   341  // Render the chatbot UI page
+   342  async function renderChatbotPage(req, res) {
+   343    try {
+   344      const history = await itemModel.getChatHistory(30); // Load last 30 messages
+   345      res.render("chatbot", {
+   346        title: "AI Inventory Assistant",
+   347        history,
+   348      });
+   349    } catch (err) {
+   350      console.error("Error rendering chatbot page:", err);
+   351      res.status(500).send("Internal Server Error");
+   352    }
+   353  }
+   354
+   355  async function handleChatQuery(req, res) {
+   356    try {
+   357      const { question } = req.body;
+   358      if (!question || !question.trim()) {
+   359        return res.redirect("/items/chatbot");
+   360      }
+   361
+   362      const cleanQuestion = question.trim();
+   363
+   364      // 1. Embed the user's question & fetch categories + summary stats in parallel
+   365      const [questionEmbedding, categories, summaryStats] = await Promise.all([
+   366        generateEmbedding(cleanQuestion),
+   367        categoryModel.getAllCategories(),
+   368        itemModel.getInventorySummary(),
+   369      ]);
+   370
+   371      // 2. Vector RAG Retrieval: fetch ONLY semantically relevant items via pgvector
+   372      let relevantItems = [];
+   373      if (questionEmbedding) {
+   374        relevantItems = await itemModel.ragSearchItems(
+   375          questionEmbedding,
+   376          cleanQuestion,
+   377          15,
+   378        );
+   379      }
+   380
+   381      // Fallback: if question is broad (e.g., "give me an overview") and vector search
+   382      // returns 0 items above the 0.57 threshold, load top 10 items so Gemini has context
+   383      if (relevantItems.length === 0) {
+   384        relevantItems = await itemModel.getFilteredItems("", "", "", 10, 0);
+   385      }
+   386
+   387      // 3. Ask Gemini with ONLY the retrieved relevant items (keeps Array format compatible!)
+   388      const answer = await askInventoryAssistant(
+   389        cleanQuestion,
+   390        relevantItems,
+   391        categories,
+   392      );
+   393
+   394      // 4. Save to database with a snapshot matching your original schema + summary stats
+   395      const snapshotData = {
+   396        itemCount: summaryStats.total_unique_items,
+   397        retrievedCount: relevantItems.length,
+   398        totalInventoryValue: summaryStats.total_inventory_value,
+   399        items: relevantItems.map((i) => ({
+   400          name: i.name,
+   401          stock: i.stock_count,
+   402          price: i.price,
+   403          added_at: i.created_at,
+   404        })),
+   405      };
+   406
+   407      await itemModel.saveChatMessage(cleanQuestion, answer, snapshotData);
+   408
+   409      res.redirect("/items/chatbot");
+   410    } catch (err) {
+   411      console.error("Error handling chat query:", err);
+   412      res.status(500).send("Internal Server Error");
+   413    }
+   414  }
+   415
+   416  async function clearChat(req, res) {
+   417    try {
+   418      await itemModel.clearChatHistory();
+   419      res.redirect("/items/chatbot");
+   420    } catch (err) {
+   421      console.error("Error clearing chat history:", err);
+   422      res.status(500).send("Internal Server Error");
+   423    }
+   424  }
+   425
+   426  async function scanItemImage(req, res) {
+   427    try {
+   428      if (!req.file) {
+   429        return res.status(400).json({ error: "No image uploaded" });
+   430      }
+   431
+   432      const extractedData = await extractItemFromImage(
+   433        req.file.buffer,
+   434        req.file.mimetype,
+   435      );
+   436
+   437      if (!extractedData) {
+   438        return res
+   439          .status(500)
+   440          .json({ error: "Failed to parse image data with AI" });
+   441      }
+   442
+   443      res.json(extractedData);
+   444    } catch (err) {
+   445      console.error("Error in image scan route:", err);
+   446      res.status(500).json({ error: "Internal server error during scan" });
+   447    }
+   448  }
+   449
+   450  async function exportInventoryPDF(req, res) {
+   451    try {
+   452      const allItems = await itemModel.getAllItems();
+   453
+   454      // Set headers so browser downloads it as a PDF attachment
+   455      res.setHeader("Content-Type", "application/pdf");
+   456      res.setHeader(
+   457        "Content-Disposition",
+   458        "attachment; filename=inventory-report.pdf",
+   459      );
+   460
+   461      generateInventoryPDF(allItems, res);
+   462    } catch (err) {
+   463      console.error("Error generating inventory PDF:", err);
+   464      res.status(500).send("Internal Server Error");
+   465    }
+   466  }
+   467
+   468  // async function renderDashboard(req, res) {
+   469  //   try {
+   470  //     const page = parseInt(req.query.page) || 1;
+   471  //     const limit = 10;
+   472  //     const search = req.query.search || "";
+   473
+   474  //     // Get paginated items and total count
+   475  //     const items = await itemModel.getItemsPaginated(page, limit, search);
+   476  //     const totalItemsCount = await itemModel.getTotalCount(search);
+   477  //     const totalPages = Math.ceil(totalItemsCount / limit);
+   478
+   479  //     // Fetch ALL items for calculating dashboard metrics & charts
+   480  //     const allItems = await itemModel.getAllItems();
+   481  //     const categories = await categoryModel.getAllCategories();
+   482
+   483  //     // Calculate total inventory value
+   484  //     const totalInventoryValue = allItems.reduce(
+   485  //       (acc, item) => acc + Number(item.price) * Number(item.stock_count),
+   486  //       0,
+   487  //     );
+   488
+   489  //     // Calculate category breakdown for Chart.js
+   490  //     const categoryData = categories.map((cat) => {
+   491  //       const catItems = allItems.filter((i) => i.category_id === cat.id);
+   492  //       const stockSum = catItems.reduce(
+   493  //         (acc, i) => acc + Number(i.stock_count),
+   494  //         0,
+   495  //       );
+   496  //       const valueSum = catItems.reduce(
+   497  //         (acc, i) => acc + Number(i.price) * Number(i.stock_count),
+   498  //         0,
+   499  //       );
+   500  //       return {
+   501  //         name: cat.name,
+   502  //         count: catItems.length,
+   503  //         stock: stockSum,
+   504  //         value: valueSum,
+   505  //       };
+   506  //     });
+   507
+   508  //     res.render("index", {
+   509  //       title: "Inventory Dashboard",
+   510  //       items,
+   511  //       currentPage: page,
+   512  //       totalPages,
+   513  //       searchTerm: search,
+   514  //       totalInventoryValue,
+   515  //       categoryData, // Pass analytics data to the view
+   516  //     });
+   517  //   } catch (err) {
+   518  //     console.error("Error rendering dashboard:", err);
+   519  //     res.status(500).send("Internal Server Error");
+   520  //   }
+   521  // }
+   522
+   523  module.exports = {
+   524    getItemsList,
+   525    renderNewItemForm,
+   526    createItem,
+   527    renderEditItemForm,
+   528    updateItem,
+   529    deleteItem,
+   530    getRestockAdvisorReport,
+   531    renderChatbotPage,
+   532    handleChatQuery,
+   533    clearChat,
+   534    scanItemImage,
+   535    exportInventoryPDF,
+   536    // renderDashboard,
+   537  };
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ ^C
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker logs --tail 25 inventory_node_app
+    at require (node:internal/modules/helpers:177:18)
+    at Object.<anonymous> (/app/routes/itemRouter.js:3:24)
+    at Module._compile (node:internal/modules/cjs/loader:1364:14)
+
+Node.js v18.20.8
+[nodemon] app crashed - waiting for file changes before starting...
+[nodemon] restarting due to changes...
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+[nodemon] 3.1.14
+[nodemon] to restart at any time, enter `rs`
+[nodemon] watching path(s): *.*
+[nodemon] watching extensions: js,mjs,cjs,json
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ const isWeekendSpecial
+Command 'const' not found, did you mean:
+  command 'coinst' from deb coinst (1.9.3-3build2)
+Try: sudo apt install <deb name>
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec inventory_node_app grep -n "isWeekendSpecial\|weekendDiscountPct\|gstRate" /app/controllers/itemController.js
+151:    const rawWeekend = is_weekend_special ?? req.body.isWeekendSpecial;
+152:    const isWeekendSpecial =
+159:      weekend_discount_pct ?? req.body.weekendDiscountPct ?? 0;
+161:    const weekendDiscountPct = Number.isFinite(parsedDiscountPct)
+165:    const rawGst = gst_rate ?? req.body.gstRate ?? 0;
+167:    const gstRate = Number.isFinite(parsedGstRate)
+195:      isWeekendSpecial,
+196:      weekendDiscountPct,
+197:      gstRate,
+247:    const isWeekendSpecial =
+254:    const weekendDiscountPct = Number.isFinite(parsedDiscountPct)
+259:    const gstRate = Number.isFinite(parsedGstRate)
+287:      isWeekendSpecial,
+288:      weekendDiscountPct,
+289:      gstRate,
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec inventory_node_app node --check /app/controllers/itemController.js
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker restart inventory_node_app && docker logs --tail 25 inventory_node_app
+inventory_node_app
+    at require (node:internal/modules/helpers:177:18)
+    at Object.<anonymous> (/app/routes/itemRouter.js:3:24)
+    at Module._compile (node:internal/modules/cjs/loader:1364:14)
+
+Node.js v18.20.8
+[nodemon] app crashed - waiting for file changes before starting...
+[nodemon] restarting due to changes...
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+[nodemon] 3.1.14
+[nodemon] to restart at any time, enter `rs`
+[nodemon] watching path(s): *.*
+[nodemon] watching extensions: js,mjs,cjs,json
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ inventory_node_app
+    at require (node:internal/modules/helpers:177:18)
+    at Object.<anonymous> (/app/routes/itemRouter.js:3:24)
+    at Module._compile (node:internal/modules/cjs/loader:1364:14)
+
+Node.js v18.20.8
+[nodemon] app crashed - waiting for file changes before starting...
+[nodemon] restarting due to changes...
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+Webhook secret configured: true://localhost:3000
+inventory_node_app: command not found
+bash: syntax error near unexpected token `('
+bash: syntax error near unexpected token `('
+bash: syntax error near unexpected token `('
+Node.js: command not found
+[nodemon]: command not found
+[nodemon]: command not found
+◇ injected env (6) from .env
+◇ injected env (0) from .env
+[nodemon]: command not found
+bash: syntax error near unexpected token `('
+bash: syntax error near unexpected token `('
+Inventory: command not found
+Command 'Webhook' not found, did you mean:
+  command 'webhook' from deb webhook (2.8.0-3ubuntu0.1)
+Try: sudo apt install <deb name>
+Command 'dev' not found, did you mean:
+  command 'den' from snap den (1.2.0-0)
+  command 'dex' from deb dex (0.9.0-1)
+  command 'dlv' from deb delve (1.8.1-1ubuntu0.1)
+  command 'mev' from deb gpm (1.20.7-10build1)
+  command 'xev' from deb x11-utils (7.7+5build2)
+  command 'rev' from deb util-linux (2.37.2-4ubuntu3.5)
+  command 'delv' from deb bind9-dnsutils (1:9.18.39-0ubuntu0.22.04.4)
+  command 'ddv' from deb ncbi-tools-x11 (6.1.20170106+dfsg1-9)
+  command 'dav' from deb dav-text (0.9.0-2)
+  command 'wev' from deb wev (1.0.0-2)
+See 'snap info <snapname>' for additional versions.
+app.js: command not found
+[nodemon]: command not found
+Command 'rs' not found, but can be installed with:
+sudo apt install rs            # version 20200313-1, or
+sudo apt install reminiscence  # version 0.2.1-2build2
+[nodemon]: command not found
+bash: syntax error near unexpected token `('
+[nodemon]: command not found
+◇ injected env (6) from .env
+◇ injected env (0) from .env
+[nodemon]: command not found
+bash: syntax error near unexpected token `('
+bash: syntax error near unexpected token `('
+Inventory: command not found
+Command 'Webhook' not found, did you mean:
+  command 'webhook' from deb webhook (2.8.0-3ubuntu0.1)
+Try: sudo apt install <deb name>
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$  inventory_node_app
+    at require (node:internal/modules/helpers:177:18)
+    at Object.<anonymous> (/app/routes/itemRouter.js:3:24)
+    at Module._compile (node:internal/modules/cjs/loader:1364:14)
+
+Node.js v18.20.8
+[nodemon] app crashed - waiting for file changes before starting...
+[nodemon] restarting due to changes...
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+Try: sudo apt install <deb name>^Cok (2.8.0-3ubuntu0.1)fsg1-9)2.04.4)
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$  inventory_node_app
+    at require (node:internal/modules/helpers:177:18)
+    at Object.<anonymous> (/app/routes/itemRouter.js:3:24)
+    at Module._compile (node:internal/modules/cjs/loader:1364:14)
+
+Node.js v18.20.8
+[nodemon] app crashed - waiting for file changes before starting...
+[nodemon] restarting due to changes...
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+Try: sudo apt install <deb name>^Cok (2.8.0-3ubuntu0.1)fsg1-9)2.04.4)
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$  inventory_node_app
+    at require (node:internal/modules/helpers:177:18)
+    at Object.<anonymous> (/app/routes/itemRouter.js:3:24)
+    at Module._compile (node:internal/modules/cjs/loader:1364:14)
+
+Node.js v18.20.8
+[nodemon] app crashed - waiting for file changes before starting...
+[nodemon] restarting due to changes...
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+Try: sudo apt install <deb name>B^Ck (2.8.0-3ubuntu0.1)fsg1-9)2.04.4)
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/items
+200
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT id, name, gst_rate, is_weekend_special, weekend_discount_pct
+FROM public.items
+ORDER BY id DESC
+LIMIT 5;
+"
+ id |    name     | gst_rate | is_weekend_special | weekend_discount_pct 
+----+-------------+----------+--------------------+----------------------
+ 22 | corn pizza  |     0.00 | f                  |                 0.00
+ 21 | pizza sweet |     0.00 | f                  |                 0.00
+ 20 | stock       |     5.00 | f                  |                 0.00
+ 19 | Milk        |     5.00 | f                  |                 0.00
+ 18 | Tea         |     5.00 | f                  |                 0.00
+(5 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT id, name, gst_rate, is_weekend_special, weekend_discount_pct
+FROM public.items
+ORDER BY id DESC
+LIMIT 5;
+"
+ id |    name     | gst_rate | is_weekend_special | weekend_discount_pct 
+----+-------------+----------+--------------------+----------------------
+ 23 | tomota      |    10.00 | f                  |                10.00
+ 22 | corn pizza  |     0.00 | f                  |                 0.00
+ 21 | pizza sweet |     0.00 | f                  |                 0.00
+ 20 | stock       |     5.00 | f                  |                 0.00
+ 19 | Milk        |     5.00 | f                  |                 0.00
+(5 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT id, name, gst_rate, is_weekend_special, weekend_discount_pct
+FROM public.items
+ORDER BY id DESC
+LIMIT 5;
+"
+ id |    name     | gst_rate | is_weekend_special | weekend_discount_pct 
+----+-------------+----------+--------------------+----------------------
+ 24 | potato      |     5.00 | t                  |                10.00
+ 23 | tomota      |    10.00 | f                  |                10.00
+ 22 | corn pizza  |     0.00 | f                  |                 0.00
+ 21 | pizza sweet |     0.00 | f                  |                 0.00
+ 20 | stock       |     5.00 | f                  |                 0.00
+(5 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ [nodemon] 3.1.14^C
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker restart inveubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker restart inventory_node_app
+docker logs --tail 25 inventory_node_app
+inventory_node_app
+Error response from daemon: No such container: inveubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$
+Error response from daemon: No such container: docker
+Error response from daemon: No such container: restart
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+[nodemon] 3.1.14
+[nodemon] to restart at any time, enter `rs`
+[nodemon] watching path(s): *.*
+[nodemon] watching extensions: js,mjs,cjs,json
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+[nodemon] 3.1.14
+[nodemon] to restart at any time, enter `rs`
+[nodemon] watching path(s): *.*
+[nodemon] watching extensions: js,mjs,cjs,json
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker restart inventory_node_app docker logs --tail 25 inventory_node_app
+unknown flag: --tail
+
+Usage:  docker restart [OPTIONS] CONTAINER [CONTAINER...]
+
+Run 'docker restart --help' for more information
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker restart inventory_node_app && docker logs --tail 20 inventory_node_app
+inventory_node_app
+[nodemon] watching path(s): *.*
+[nodemon] watching extensions: js,mjs,cjs,json
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+
+> inventory-app@1.0.0 dev
+> nodemon app.js
+
+[nodemon] 3.1.14
+[nodemon] to restart at any time, enter `rs`
+[nodemon] watching path(s): *.*
+[nodemon] watching extensions: js,mjs,cjs,json
+[nodemon] starting `node app.js`
+◇ injected env (2) from .env
+◇ injected env (0) from .env
+Inventory app listening on http://localhost:3000
+Webhook secret configured: true
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ 

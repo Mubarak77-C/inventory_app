@@ -138,19 +138,32 @@ function normalizeItemName(rawName) {
 }
 async function createItem(req, res) {
   try {
-    const { description, category_id, price, stock_count } = req.body;
-    const isWeekendSpecial =
-      req.body.is_weekend_special === true ||
-      req.body.is_weekend_special === "true" ||
-      req.body.is_weekend_special === "on" ||
-      req.body.is_weekend_special === "1";
+    const {
+      description,
+      category_id,
+      price,
+      stock_count,
+      gst_rate,
+      weekend_discount_pct,
+      is_weekend_special,
+    } = req.body;
 
-    const parsedDiscountPct = Number(req.body.weekend_discount_pct ?? 0);
+    const rawWeekend = is_weekend_special ?? req.body.isWeekendSpecial;
+    const isWeekendSpecial =
+      rawWeekend === true ||
+      rawWeekend === "true" ||
+      rawWeekend === "on" ||
+      rawWeekend === "1";
+
+    const rawDiscount =
+      weekend_discount_pct ?? req.body.weekendDiscountPct ?? 0;
+    const parsedDiscountPct = Number(rawDiscount);
     const weekendDiscountPct = Number.isFinite(parsedDiscountPct)
       ? Math.min(100, Math.max(0, parsedDiscountPct))
       : 0;
 
-    const parsedGstRate = Number(req.body.gst_rate ?? 0);
+    const rawGst = gst_rate ?? req.body.gstRate ?? 0;
+    const parsedGstRate = Number(rawGst);
     const gstRate = Number.isFinite(parsedGstRate)
       ? Math.min(100, Math.max(0, parsedGstRate))
       : 0;
@@ -167,6 +180,7 @@ async function createItem(req, res) {
     if (Number(price) < 0) {
       return res.status(400).send("Price cannot be negative.");
     }
+
     // semantic search embedded
     const textToEmbed = `${cleanName} - ${description || ""}`;
     const embedding = await generateEmbedding(textToEmbed);
@@ -178,6 +192,9 @@ async function createItem(req, res) {
       price,
       stock_count || 0,
       embedding,
+      isWeekendSpecial,
+      weekendDiscountPct,
+      gstRate,
     );
     res.redirect("/items");
   } catch (err) {
@@ -218,7 +235,15 @@ async function renderEditItemForm(req, res) {
 async function updateItem(req, res) {
   try {
     const { id } = req.params;
-    const { description, category_id, price, stock_count } = req.body;
+    const {
+      description,
+      category_id,
+      price,
+      stock_count,
+      gst_rate,
+      weekend_discount_pct,
+      is_weekend_special,
+    } = req.body;
     const isWeekendSpecial =
       req.body.is_weekend_special === true ||
       req.body.is_weekend_special === "true" ||
@@ -259,6 +284,9 @@ async function updateItem(req, res) {
       price,
       stock_count || 0,
       embedding,
+      isWeekendSpecial,
+      weekendDiscountPct,
+      gstRate,
     );
 
     res.redirect("/items");

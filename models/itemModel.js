@@ -30,11 +30,24 @@ async function insertItem(
   price,
   stock_count,
   embedding = null,
+  is_weekend_special = false,
+  weekend_discount_pct = 0,
+  gst_rate = 0,
 ) {
   const sqlVector = embedding ? JSON.stringify(embedding) : null;
   const query = `
-    INSERT INTO items (name, description, category_id, price, stock_count, embedding)
-    VALUES ($1, $2, $3, $4, $5, $6::vector)
+    INSERT INTO items (
+      name,
+      description,
+      category_id,
+      price,
+      stock_count,
+      embedding,
+      is_weekend_special,
+      weekend_discount_pct,
+      gst_rate
+    )
+    VALUES ($1, $2, $3, $4, $5, $6::vector, $7, $8, $9)
     RETURNING *;
   `;
   const values = [
@@ -44,6 +57,9 @@ async function insertItem(
     price,
     stock_count,
     sqlVector,
+    Boolean(is_weekend_special),
+    Number(weekend_discount_pct) || 0,
+    Number(gst_rate) || 0,
   ];
   const { rows } = await pool.query(query, values);
   return rows[0];
@@ -61,8 +77,6 @@ async function getItemsByCategory(categoryId) {
   return rows; // Returns an array of items belonging to this category
 }
 
-// models/itemModel.js (add to existing functions and exports)
-
 async function updateItem(
   id,
   name,
@@ -71,12 +85,24 @@ async function updateItem(
   price,
   stock_count,
   embedding = null,
+  is_weekend_special = false,
+  weekend_discount_pct = 0,
+  gst_rate = 0,
 ) {
   const sqlVector = embedding ? JSON.stringify(embedding) : null;
   const query = `
-    UPDATE items 
-    SET name = $1, description = $2, category_id = $3, price = $4, stock_count = $5, embedding = $6::vector
-    WHERE id = $7
+    UPDATE items
+    SET
+      name = $1,
+      description = $2,
+      category_id = $3,
+      price = $4,
+      stock_count = $5,
+      embedding = $6::vector,
+      is_weekend_special = $7,
+      weekend_discount_pct = $8,
+      gst_rate = $9
+    WHERE id = $10
     RETURNING *;
   `;
   const values = [
@@ -86,6 +112,9 @@ async function updateItem(
     price,
     stock_count,
     sqlVector,
+    Boolean(is_weekend_special),
+    Number(weekend_discount_pct) || 0,
+    Number(gst_rate) || 0,
     id,
   ];
   const { rows } = await pool.query(query, values);

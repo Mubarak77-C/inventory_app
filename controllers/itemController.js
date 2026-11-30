@@ -154,6 +154,7 @@ async function createItem(req, res) {
     const gstRate = Number.isFinite(parsedGstRate)
       ? Math.min(100, Math.max(0, parsedGstRate))
       : 0;
+
     const cleanName = normalizeItemName(req.body.name);
     if (!cleanName) {
       return res.status(400).send("Item name is required.");
@@ -233,6 +234,7 @@ async function updateItem(req, res) {
     const gstRate = Number.isFinite(parsedGstRate)
       ? Math.min(100, Math.max(0, parsedGstRate))
       : 0;
+
     const cleanName = normalizeItemName(req.body.name);
     if (!cleanName) {
       return res.status(400).send("Item name is required.");

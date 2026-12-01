@@ -1,0 +1,95 @@
+grep -n -C 12 "cleanItemName\|item_name" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/orders/invoice.ejs
+308-          <th>Item</th>
+309-          <th class="num">Unit Price</th>
+310-          <th class="center">Qty</th>
+311-          <th class="num">Discount</th>
+312-          <th class="num">Taxable</th>
+313-          <th class="num">GST</th>
+314-          <th class="num">Line Total</th>
+315-        </tr>
+316-      </thead>
+317-      <tbody>
+318-        <% lines.forEach((line, index) => { %>
+319-          <%
+320:            <% const cleanItemName = String(line.item_name || "").replace(/:+\s*$/, "").trim(); %>   //here duplicate error coming so remove opening and closing <% .. %>
+321-            const unitPrice = Number(line.unit_price || 0);
+322-            const qty = Number(line.quantity || 0);
+323-            const lineDisc = Number(line.discount_amount || 0);
+324-            const taxable = Number(line.taxable_amount ?? Math.max(0, unitPrice * qty - lineDisc));
+325-            const lineGstRate = Number(line.gst_rate || 0);
+326-            const lineGstAmt = Number(line.gst_amount || 0);
+327-            const lineTotal = Number(line.line_total || (taxable + lineGstAmt));
+328-          %>
+329-          <tr>
+330-            <td><%= index + 1 %></td>
+331-            <td>
+332:              <strong><%= cleanItemName %></strong>
+333-               <% if (line.discount_type && Number(line.discount_value) > 0) { %>
+334-                <span class="sub-note">
+335-                  Discount: <%= line.discount_type === "PERCENT" ? Number(line.discount_value) + "% off" : "$" + Number(line.discount_value).toFixed(2) + " off" %>
+336-                </span>
+337-              <% } %>
+338-              
+339-<!-- 
+340:              <strong><%= line.item_name %></strong>
+341-              <% if (line.discount_type && Number(line.discount_value) > 0) { %>
+342-                <span class="sub-note">
+343-                  Discount: <%= line.discount_type === "PERCENT" ? Number(line.discount_value) + "% off" : "$" + Number(line.discount_value).toFixed(2) + " off" %>
+344-                </span>
+345-              <% } %>
+346-               -->
+347-            </td>
+348-            <td class="num">$<%= unitPrice.toFixed(2) %></td>
+349-            <td class="center"><%= qty %></td>
+350-            <td class="num"><%= lineDisc > 0 ? "-$" + lineDisc.toFixed(2) : "$0.00" %></td>
+351-            <td class="num">$<%= taxable.toFixed(2) %></td>
+352-            <td class="num">
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec inventory_node_app node -e 'const fs=require("fs"), ejs=require("ejs"); ejs.compile(fs.readFileSync("/app/views/orders/invoice.ejs","utf8")); console.log("OK");'
+/app/node_modules/ejs/lib/cjs/ejs.js:696
+                        throw new Error('Could not find matching close tag for "' + line + '".');
+                        ^
+
+Error: Could not find matching close tag for "<%".
+    at /app/node_modules/ejs/lib/cjs/ejs.js:696:31
+    at Array.forEach (<anonymous>)
+    at Template.generateSource (/app/node_modules/ejs/lib/cjs/ejs.js:686:21)
+    at Template.compile (/app/node_modules/ejs/lib/cjs/ejs.js:537:18)
+    at Object.compile (/app/node_modules/ejs/lib/cjs/ejs.js:354:18)
+    at [eval]:1:49
+    at runScriptInThisContext (node:internal/vm:143:10)
+    at node:internal/process/execution:100:14
+    at [eval]-wrapper:6:24
+    at runScript (node:internal/process/execution:83:62)
+
+Node.js v18.20.8
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec inventory_node_app node -e 'const fs=require("fs"), ejs=require("ejs"); ejs.compile(fs.readFileSync("/app/views/orders/invoice.ejs","utf8")); console.log("OK");'
+/app/node_modules/ejs/lib/cjs/ejs.js:696
+                        throw new Error('Could not find matching close tag for "' + line + '".');
+                        ^
+
+Error: Could not find matching close tag for "<%".
+    at /app/node_modules/ejs/lib/cjs/ejs.js:696:31
+    at Array.forEach (<anonymous>)
+    at runScript (node:internal/process/execution:83:62).js:354:18)8)686:21)
+OK
+bash: /app/node_modules/ejs/lib/cjs/ejs.js:696: No such file or directory
+bash: syntax error near unexpected token `('
+^: command not found
+Error:: command not found
+Command 'at' not found, but can be installed with:
+sudo apt install at
+bash: syntax error near unexpected token `('
+bash: syntax error near unexpected token `('
+bash: syntax error near unexpected token `('
+bash: syntax error near unexpected token `('
+Command 'at' not found, but can be installed with:
+sudo apt install at
+bash: syntax error near unexpected token `('
+Command 'at' not found, but can be installed with:
+sudo apt install at
+Command 'at' not found, but can be installed with:
+sudo apt install at
+bash: syntax error near unexpected token `('
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:3000/orders/58/invoice
+302
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ 

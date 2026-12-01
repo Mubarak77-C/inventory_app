@@ -800,13 +800,12 @@ async function editOrderItems({
 
     const stockChanges = [];
     const catalogById = new Map();
-
     for (const itemId of allItemIds) {
       const itemRes = await client.query(
-        `SELECT id, name, price, stock_count
-         FROM public.items
-         WHERE id = $1
-         FOR UPDATE`,
+        `SELECT id, name, price, stock_count, is_weekend_special, weekend_discount_pct, gst_rate
+   FROM public.items
+   WHERE id = $1
+   FOR UPDATE`,
         [itemId],
       );
 
@@ -877,42 +876,92 @@ async function editOrderItems({
       }
     }
 
-    // 4. Replace line items and recompute order total from DB prices
+    // 4. Replace line items and recompute discounts, GST, and order totals via calculateOrderPricing
     await client.query(`DELETE FROM public.order_items WHERE order_id = $1`, [
       numericOrderId,
     ]);
 
-    let totalAmount = 0;
+    const rawLines = [];
     const summaryParts = [];
 
     for (const entry of nextItems) {
       const dbItem = catalogById.get(entry.itemId);
-      const unitPrice = Number(dbItem.price);
-      const lineTotal = Number((unitPrice * entry.quantity).toFixed(2));
-      totalAmount = Number((totalAmount + lineTotal).toFixed(2));
+      rawLines.push({
+        itemId: dbItem.id,
+        itemName: dbItem.name,
+        unitPrice: dbItem.price,
+        quantity: entry.quantity,
+        isWeekendSpecial: Boolean(dbItem.is_weekend_special),
+        weekendDiscountPct: Number(dbItem.weekend_discount_pct || 0),
+        gstRate: Number(dbItem.gst_rate ?? 0),
+        discountType: entry.discountType ?? entry.discount_type ?? null,
+        discountValue: entry.discountValue ?? entry.discount_value ?? 0,
+      });
+      summaryParts.push(`${dbItem.name} x${entry.quantity}`);
+    }
 
+    const pricing = calculateOrderPricing({
+      rawLines,
+      orderDiscountType: currentOrder.discount_type,
+      orderDiscountValue: currentOrder.discount_value,
+    });
+
+    for (const snap of pricing.lines) {
       await client.query(
         `INSERT INTO public.order_items
-           (order_id, item_id, item_name, unit_price, quantity, line_total)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+       (
+         order_id,
+         item_id,
+         item_name,
+         unit_price,
+         quantity,
+         line_total,
+         discount_type,
+         discount_value,
+         discount_amount,
+         taxable_amount,
+         gst_rate,
+         gst_amount
+       )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
         [
           numericOrderId,
-          dbItem.id,
-          dbItem.name,
-          dbItem.price,
-          entry.quantity,
-          lineTotal.toFixed(2),
+          snap.itemId,
+          snap.itemName,
+          snap.unitPrice,
+          snap.quantity,
+          snap.lineTotal,
+          snap.discountType,
+          snap.discountValue,
+          snap.discountAmount,
+          snap.taxableAmount,
+          snap.gstRate,
+          snap.gstAmount,
         ],
       );
-
-      summaryParts.push(`${dbItem.name} x${entry.quantity}`);
     }
 
     await client.query(
       `UPDATE public.orders
-       SET total_amount = $1
-       WHERE id = $2`,
-      [totalAmount.toFixed(2), numericOrderId],
+   SET
+     subtotal_amount = $1,
+     discount_type = $2,
+     discount_value = $3,
+     discount_amount = $4,
+     gst_rate = $5,
+     gst_amount = $6,
+     total_amount = $7
+   WHERE id = $8`,
+      [
+        pricing.subtotalAmount,
+        pricing.discountType,
+        pricing.discountValue,
+        pricing.discountAmount,
+        pricing.gstRate,
+        pricing.gstAmount,
+        pricing.totalAmount,
+        numericOrderId,
+      ],
     );
 
     // 5. Audit log entry inside the same transaction

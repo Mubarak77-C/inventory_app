@@ -330,49 +330,34 @@
             const lineHalfRate = (lineGstRate / 2).toFixed(2);
             const lineHalfAmt = (lineGstAmt / 2).toFixed(2);
           %>
-          <tr>
-            <td><%= index + 1 %></td>
-           <td>
-  <strong><%= cleanItemName %></strong>
-  <% if (isWeekendLine && weekendPct > 0) { %>
-    <span class="sub-note">Weekend Special (<%= weekendPct %>% off)</span>
-  <% } %>
-  <% if (line.discount_type && Number(line.discount_value) > 0) { %>
-    <span class="sub-note">
-      Discount: <%= line.discount_type === "PERCENT" ? Number(line.discount_value) + "% off" : "$" + Number(line.discount_value).toFixed(2) + " off" %>
-    </span>
-  <% } %>
-
-<!-- 
-              <strong><%= line.item_name %></strong>
-              <% if (line.discount_type && Number(line.discount_value) > 0) { %>
-                <span class="sub-note">
-                  Discount: <%= line.discount_type === "PERCENT" ? Number(line.discount_value) + "% off" : "$" + Number(line.discount_value).toFixed(2) + " off" %>
-                </span>
-              <% } %>
-               -->
-            </td>
-
-            <td class="num">
-  $<%= lineGstAmt.toFixed(2) %>
-  <span class="sub-note" style="color:#6b7280;">(<%= lineGstRate.toFixed(1) %>%)</span>
-  <% if (lineGstAmt > 0) { %>
-    <span class="sub-note" style="color:#4b5563;">
-      CGST (<%= lineHalfRate %>%): $<%= lineHalfAmt %> · SGST (<%= lineHalfRate %>%): $<%= lineHalfAmt %>
-    </span>
-  <% } %>
-</td>
-
-            <td class="num">$<%= unitPrice.toFixed(2) %></td>
-            <td class="center"><%= qty %></td>
-            <td class="num"><%= lineDisc > 0 ? "-$" + lineDisc.toFixed(2) : "$0.00" %></td>
-            <td class="num">$<%= taxable.toFixed(2) %></td>
-            <td class="num">
-              $<%= lineGstAmt.toFixed(2) %>
-              <span class="sub-note" style="color:#6b7280;">(<%= lineGstRate.toFixed(1) %>%)</span>
-            </td>
-            <td class="num"><strong>$<%= lineTotal.toFixed(2) %></strong></td>
-          </tr>
+         <tr>
+  <td><%= index + 1 %></td>
+  <td>
+    <strong><%= cleanItemName %></strong>
+    <% if (isWeekendLine && weekendPct > 0) { %>
+      <span class="sub-note">Weekend Special (<%= weekendPct %>% off)</span>
+    <% } %>
+    <% if (line.discount_type && Number(line.discount_value) > 0) { %>
+      <span class="sub-note">
+        Discount: <%= line.discount_type === "PERCENT" ? Number(line.discount_value) + "% off" : "$" + Number(line.discount_value).toFixed(2) + " off" %>
+      </span>
+    <% } %>
+  </td>
+  <td class="num">$<%= unitPrice.toFixed(2) %></td>
+  <td class="center"><%= qty %></td>
+  <td class="num"><%= lineDisc > 0 ? "-$" + lineDisc.toFixed(2) : "$0.00" %></td>
+  <td class="num">$<%= taxable.toFixed(2) %></td>
+  <td class="num">
+    $<%= lineGstAmt.toFixed(2) %>
+    <span class="sub-note" style="color:#6b7280;">(<%= lineGstRate.toFixed(1) %>%)</span>
+    <% if (lineGstAmt > 0) { %>
+      <span class="sub-note" style="color:#4b5563;">
+        CGST (<%= lineHalfRate %>%): $<%= lineHalfAmt %> · SGST (<%= lineHalfRate %>%): $<%= lineHalfAmt %>
+      </span>
+    <% } %>
+  </td>
+  <td class="num"><strong>$<%= lineTotal.toFixed(2) %></strong></td>
+</tr>
         <% }) %>
       </tbody>
     </table>

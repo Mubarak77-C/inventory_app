@@ -317,7 +317,7 @@
       <tbody>
         <% lines.forEach((line, index) => { %>
           <%
-            <% const cleanItemName = String(line.item_name || "").replace(/:+\s*$/, "").trim(); %>
+            const cleanItemName = String(line.item_name || "").replace(/:+\s*$/, "").trim();
             const unitPrice = Number(line.unit_price || 0);
             const qty = Number(line.quantity || 0);
             const lineDisc = Number(line.discount_amount || 0);

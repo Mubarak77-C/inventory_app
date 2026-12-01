@@ -1,0 +1,52 @@
+1  grep -n -C 15 "item.stock_count" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/index.ejs
+257-                          <%= Math.round(item.similarity * 100) %>% match
+258-                        </span>
+259-                      <% } %>
+260-                    </div>
+261-                  </td>
+262-                  <td class="px-6 py-4 text-sm text-gray-500 max-w-xs truncate"><%= item.description || 'No description' %></td>
+263-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+264-                    <span class="px-2.5 py-1 text-xs font-medium bg-gray-100 text-gray-800 rounded-full">
+265-                      <%= item.category_name || 'Uncategorized' %>
+266-                    </span>
+267-                  </td>
+268-                  <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">$<%= Number(item.price).toFixed(2) %></td>
+269-                  
+270-                  <!-- Stock Status Badge -->
+271-                  <td class="px-6 py-4 whitespace-nowrap text-sm">
+272:                    <% if (item.stock_count === 0) { %>
+273-                      <span class="px-2.5 py-1 text-xs font-semibold bg-red-100 text-red-800 rounded-full inline-flex items-center gap-1">
+274-                        <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span> Out of Stock
+275-                      </span>
+276:                    <% } else if (item.stock_count <= 5) { %>
+277-                      <span class="px-2.5 py-1 text-xs font-semibold bg-amber-100 text-amber-800 rounded-full inline-flex items-center gap-1">
+278:                        <span class="w-1.5 h-1.5 rounded-full bg-amber-600"></span> Low Stock (<%= item.stock_count %> left)
+279-                      </span>
+280-                    <% } else { %>
+281-                      <span class="px-2.5 py-1 text-xs font-semibold bg-green-100 text-green-800 rounded-full inline-flex items-center gap-1">
+282:                        <span class="w-1.5 h-1.5 rounded-full bg-green-600"></span> <%= item.stock_count %> in stock
+283-                      </span>
+284-                    <% } %>
+285-                  </td>
+286-
+287-                  <!-- Action Buttons with Icons -->
+288-                                 <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+289-                    <% if (canManage) { %>
+290-                      <div class="flex items-center justify-end space-x-2">
+291-                        <!-- Edit Button -->
+292-                        <a href="/items/<%= item.id %>/edit" class="inline-flex items-center p-1.5 text-indigo-600 hover:text-indigo-900 hover:bg-indigo-50 rounded-lg transition" title="Edit Item">
+293-                          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+294-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+295-                          </svg>
+296-                        </a>  
+297-                        <!-- Delete Form & Button -->
+
+
+grep -n "is_weekend_special\|weekend_discount_pct\|gst_rate" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/index.ejs shows all three fields rendered in the template.
+
+# i paste in order/index.ejs instead index.ejs 
+grep -n "item\.is_weekend_special\|item\.weekend_discount_pct\|item\.gst_rate" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/orders/index.ejs
+97:                  data-weekend="<%= item.is_weekend_special ? 1 : 0 %>"
+98:                  data-weekend-pct="<%= Number(item.weekend_discount_pct || 0) %>"
+99:                  data-gst-rate="<%= Number(item.gst_rate ?? 5) %>"
+101:                #<%= item.id %> — <%= item.name %> ($<%= Number(item.price).toFixed(2) %> | Stock: <%= item.stock_count %><%= item.is_weekend_special && Number(item.weekend_discount_pct) > 0 ? ' | Weekend ' + Number(item.weekend_discount_pct) + '% off' : '' %>)                </option>

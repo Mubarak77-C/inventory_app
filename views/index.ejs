@@ -242,7 +242,12 @@
                 <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Category</th>
                 <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Price</th>
                 <th class="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Stock</th>
+                                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Weekend Special</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">Discount</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-600">GST</th>
                 <th class="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Actions</th>
+             
+
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-200 bg-white">
@@ -283,6 +288,23 @@
                       </span>
                     <% } %>
                   </td>
+<td class="px-4 py-3 text-sm">
+  <% if (item.is_weekend_special) { %>
+    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">
+      Weekend Special
+    </span>
+  <% } else { %>
+    <span class="text-xs text-gray-400">Standard</span>
+  <% } %>
+</td>
+<td class="px-4 py-3 text-sm text-gray-700">
+  <% const discountVal = Number(item.weekend_discount_pct ?? 0); %>
+  <%= discountVal > 0 ? `${discountVal}%` : "—" %>
+</td>
+<td class="px-4 py-3 text-sm text-gray-700">
+  <% const gstVal = Number(item.gst_rate ?? 0); %>
+  <%= gstVal > 0 ? `${gstVal}%` : "0%" %>
+</td>
 
                   <!-- Action Buttons with Icons -->
                                  <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -307,6 +329,7 @@
                       <span class="text-xs text-gray-400 italic">View only</span>
                     <% } %>
                   </td>
+                 
 
                 </tr>
               <% }) %>

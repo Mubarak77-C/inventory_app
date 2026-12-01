@@ -282,9 +282,9 @@ async function createOrder({
     for (const reqItem of requestedItems) {
       const updateRes = await client.query(
         `UPDATE public.items
-         SET stock_count = stock_count - $1
-         WHERE id = $2 AND stock_count >= $1
-         RETURNING id, name, price, stock_count, is_weekend_special, weekend_discount_pct`,
+   SET stock_count = stock_count - $1
+   WHERE id = $2 AND stock_count >= $1
+   RETURNING id, name, price, stock_count, is_weekend_special, weekend_discount_pct, gst_rate`,
         [reqItem.quantity, reqItem.itemId],
       );
 
@@ -326,6 +326,7 @@ async function createOrder({
         quantity: reqItem.quantity,
         isWeekendSpecial: Boolean(dbItem.is_weekend_special),
         weekendDiscountPct: Number(dbItem.weekend_discount_pct || 0),
+        gstRate: Number(dbItem.gst_rate ?? 0),
         discountType: lineDisc.discountType,
         discountValue: lineDisc.discountValue,
       });
@@ -999,21 +1000,24 @@ async function getOrderInvoiceById(orderId) {
 
   const itemsRes = await pool.query(
     `SELECT
-       id,
-       item_id,
-       item_name,
-       unit_price,
-       quantity,
-       discount_type,
-       discount_value,
-       discount_amount,
-       taxable_amount,
-       gst_rate,
-       gst_amount,
-       line_total
-     FROM public.order_items
-     WHERE order_id = $1
-     ORDER BY id ASC`,
+   oi.id,
+   oi.item_id,
+   oi.item_name,
+   oi.unit_price,
+   oi.quantity,
+   oi.discount_type,
+   oi.discount_value,
+   oi.discount_amount,
+   oi.taxable_amount,
+   COALESCE(oi.gst_rate, i.gst_rate, 0) AS gst_rate,
+   oi.gst_amount,
+   oi.line_total,
+   COALESCE(i.weekend_discount_pct, 0) AS weekend_discount_pct,
+   COALESCE(i.is_weekend_special, false) AS is_weekend_special
+ FROM public.order_items oi
+ LEFT JOIN public.items i ON i.id = oi.item_id
+ WHERE oi.order_id = $1
+ ORDER BY oi.id ASC`,
     [parsedId],
   );
 

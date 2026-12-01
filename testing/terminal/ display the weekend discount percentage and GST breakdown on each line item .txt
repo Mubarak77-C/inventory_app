@@ -84,3 +84,304 @@ ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ g
 335-      rawLines,
 336-      orderDiscountType: discountType,
 
+grep -n "gst_rate\|gstRate" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/orderModel.js
+287:   RETURNING id, name, price, stock_count, is_weekend_special, weekend_discount_pct, gst_rate`,
+329:        gstRate: Number(dbItem.gst_rate ?? 0),
+361:     gst_rate,
+383:        pricing.gstRate,
+415:         gst_rate,
+431:          snap.gstRate,
+970:       o.gst_rate,
+1012:       gst_rate,
+1173:      line.gstRate !== undefined && line.gstRate !== null
+1174:        ? Number(line.gstRate)
+1176:    const gstRate =
+1178:    const gstAmount = Number(((taxableAmount * gstRate) / 100).toFixed(2));
+1186:      gstRate,
+1209:    gstRate: effectiveGstRate.toFixed(2),
+
+grep -n -C 12 "invoice\|order_items\|line_items" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/orderModel.js
+75-    }));
+76-}
+77-
+78-async function getOrderWithItemsByIdempotencyKey(clientOrPool, idempotencyKey) {
+79-  const orderRes = await clientOrPool.query(
+80-    `SELECT * FROM public.orders WHERE idempotency_key = $1`,
+81-    [idempotencyKey],
+82-  );
+83-  const order = orderRes.rows[0];
+84-  if (!order) return null;
+85-
+86-  const itemsRes = await clientOrPool.query(
+87:    `SELECT * FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`,
+88-    [order.id],
+89-  );
+90-
+91-  return {
+92-    order,
+93-    items: itemsRes.rows,
+94-  };
+95-}
+96-
+97-async function getOrderWithItemsById(clientOrPool, orderId) {
+98-  const orderRes = await clientOrPool.query(
+99-    `SELECT * FROM public.orders WHERE id = $1`,
+100-    [orderId],
+101-  );
+102-  const order = orderRes.rows[0];
+103-  if (!order) return null;
+104-
+105-  const itemsRes = await clientOrPool.query(
+106:    `SELECT * FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`,
+107-    [order.id],
+108-  );
+109-
+110-  return {
+111-    order,
+112-    items: itemsRes.rows,
+113-  };
+114-}
+115-
+116-/**
+117- * Atomically creates an order, snapshots item name & price, deducts items.stock_count,
+118- * and writes the initial PENDING entry to order_status_history.
+--
+391-      : "Order punched";
+392-
+393-    await client.query(
+394-      `INSERT INTO public.order_status_history
+395-         (order_id, from_status, to_status, changed_by, reason)
+396-       VALUES ($1, NULL, $2, $3, $4)`,
+397-      [createdOrder.id, normalizedStatus, actorId, initialReason],
+398-    );
+399-
+400-    const insertedItems = [];
+401-    for (const snap of pricing.lines) {
+402-      const itemInsertRes = await client.query(
+403:        `INSERT INTO public.order_items
+404-       (
+405-         order_id,
+406-         item_id,
+407-         item_name,
+408-         unit_price,
+409-         quantity,
+410-         line_total,
+411-         discount_type,
+412-         discount_value,
+413-         discount_amount,
+414-         taxable_amount,
+415-         gst_rate,
+--
+501-             'id', oi.id,
+502-             'item_id', oi.item_id,
+503-             'item_name', oi.item_name,
+504-             'unit_price', oi.unit_price,
+505-             'quantity', oi.quantity,
+506-             'line_total', oi.line_total
+507-           ) ORDER BY oi.id ASC
+508-         ) FILTER (WHERE oi.id IS NOT NULL),
+509-         '[]'::json
+510-       ) AS items
+511-     FROM public.orders o
+512-     LEFT JOIN public.customers c ON c.id = o.customer_id
+513:     LEFT JOIN public.order_items oi ON oi.order_id = o.id
+514-     GROUP BY o.id, c.id
+515-     ORDER BY o.created_at DESC, o.id DESC
+516-     LIMIT $1`,
+517-    [safeLimit],
+518-  );
+519-
+520-  return rows;
+521-}
+522-/**
+523- * Transitions an order's status inside a transaction.
+524- * - Restocks items when moving to CANCELLED.
+525- * - Requires and records payment_method (CASH, CARD, UPI) when moving to COMPLETED.
+--
+619-          orderId: numericOrderId,
+620-          currentStatus,
+621-          attemptedStatus: normalizedStatus,
+622-        },
+623-      );
+624-    }
+625-
+626-    let restoredItems = [];
+627-
+628-    if (normalizedStatus === "CANCELLED") {
+629-      const lineItemsRes = await client.query(
+630-        `SELECT item_id, quantity
+631:         FROM public.order_items
+632-         WHERE order_id = $1
+633-         ORDER BY item_id ASC`,
+634-        [numericOrderId],
+635-      );
+636-
+637-      for (const line of lineItemsRes.rows) {
+638-        const restockRes = await client.query(
+639-          `UPDATE public.items
+640-           SET stock_count = stock_count + $1
+641-           WHERE id = $2
+642-           RETURNING id, stock_count`,
+643-          [line.quantity, line.item_id],
+--
+765-    }
+766-
+767-    const currentOrder = orderLockRes.rows[0];
+768-    if (!EDITABLE_STATUSES.has(currentOrder.status)) {
+769-      throw createDomainError(
+770-        `Cannot edit order #${numericOrderId} while status is ${currentOrder.status}.`,
+771-        "ORDER_NOT_EDITABLE",
+772-        409,
+773-        { orderId: numericOrderId, currentStatus: currentOrder.status },
+774-      );
+775-    }
+776-
+777:    // 2. Fetch existing order_items
+778-    const existingItemsRes = await client.query(
+779-      `SELECT item_id, quantity
+780:       FROM public.order_items
+781-       WHERE order_id = $1
+782-       ORDER BY item_id ASC`,
+783-      [numericOrderId],
+784-    );
+785-
+786-    const oldQtyByItem = new Map();
+787-    for (const row of existingItemsRes.rows) {
+788-      oldQtyByItem.set(Number(row.item_id), Number(row.quantity));
+789-    }
+790-
+791-    const newQtyByItem = new Map();
+792-    for (const entry of nextItems) {
+--
+869-
+870-        if (restoreRes.rowCount > 0) {
+871-          stockChanges.push({
+872-            itemId,
+873-            delta: restoreQty,
+874-            newStockCount: restoreRes.rows[0].stock_count,
+875-          });
+876-        }
+877-      }
+878-    }
+879-
+880-    // 4. Replace line items and recompute order total from DB prices
+881:    await client.query(`DELETE FROM public.order_items WHERE order_id = $1`, [
+882-      numericOrderId,
+883-    ]);
+884-
+885-    let totalAmount = 0;
+886-    const summaryParts = [];
+887-
+888-    for (const entry of nextItems) {
+889-      const dbItem = catalogById.get(entry.itemId);
+890-      const unitPrice = Number(dbItem.price);
+891-      const lineTotal = Number((unitPrice * entry.quantity).toFixed(2));
+892-      totalAmount = Number((totalAmount + lineTotal).toFixed(2));
+893-
+894-      await client.query(
+895:        `INSERT INTO public.order_items
+896-           (order_id, item_id, item_name, unit_price, quantity, line_total)
+897-         VALUES ($1, $2, $3, $4, $5, $6)`,
+898-        [
+899-          numericOrderId,
+900-          dbItem.id,
+901-          dbItem.name,
+902-          dbItem.price,
+903-          entry.quantity,
+904-          lineTotal.toFixed(2),
+905-        ],
+906-      );
+907-
+--
+1003-       id,
+1004-       item_id,
+1005-       item_name,
+1006-       unit_price,
+1007-       quantity,
+1008-       discount_type,
+1009-       discount_value,
+1010-       discount_amount,
+1011-       taxable_amount,
+1012-       gst_rate,
+1013-       gst_amount,
+1014-       line_total
+1015:     FROM public.order_items
+1016-     WHERE order_id = $1
+1017-     ORDER BY id ASC`,
+1018-    [parsedId],
+1019-  );
+1020-
+1021-  return {
+1022-    order: orderRes.rows[0],
+1023-    items: itemsRes.rows,
+1024-    restaurant: {
+1025-      name: process.env.RESTAURANT_NAME || "Spice & Brew Bistro",
+1026-      address:
+1027-        process.env.RESTAURANT_ADDRESS ||
+
+
+ nl -ba /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/orderModel.js | sed -n '965,1025p'
+   965         o.status,
+   966         o.subtotal_amount,
+   967         o.discount_type,
+   968         o.discount_value,
+   969         o.discount_amount,
+   970         o.gst_rate,
+   971         o.gst_amount,
+   972         o.total_amount,
+   973         o.payment_method,
+   974         o.payment_status,
+   975         o.payment_reference,
+   976         o.paid_at,
+   977         o.created_by,
+   978         u.username AS billed_by_name,
+   979         o.created_at,
+   980         o.order_type,
+   981         o.table_number,
+   982         o.order_channel,
+   983         o.customer_id,
+   984         c.name AS customer_name,
+   985         c.phone AS customer_phone,
+   986         c.email AS customer_email,
+   987         c.address_line1 AS customer_address_line1,
+   988         c.address_line2 AS customer_address_line2,
+   989         c.extra_details AS customer_extra_details
+   990       FROM public.orders o
+   991       LEFT JOIN public.customers c ON c.id = o.customer_id
+   992       LEFT JOIN public.users u ON u.id = o.created_by
+   993       WHERE o.id = $1`,
+   994      [parsedId],
+   995    );
+   996
+   997    if (orderRes.rowCount === 0) {
+   998      return null;
+   999    }
+  1000
+  1001    const itemsRes = await pool.query(
+  1002      `SELECT
+  1003         id,
+  1004         item_id,
+  1005         item_name,
+  1006         unit_price,
+  1007         quantity,
+  1008         discount_type,
+  1009         discount_value,
+  1010         discount_amount,
+  1011         taxable_amount,
+  1012         gst_rate,
+  1013         gst_amount,
+  1014         line_total
+  1015       FROM public.order_items
+  1016       WHERE order_id = $1
+  1017       ORDER BY id ASC`,
+  1018      [parsedId],
+  1019    );
+  1020
+  1021    return {
+  1022      order: orderRes.rows[0],
+  1023      items: itemsRes.rows,
+  1024      restaurant: {
+  1025        name: process.env.RESTAURANT_NAME || "Spice & Brew Bistro",
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ ^C
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ grep -n "LEFT JOIN public.items i ON i.id = oi.item_id" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/models/orderModel.js
+1018:   LEFT JOIN public.items i ON i.id = oi.item_id

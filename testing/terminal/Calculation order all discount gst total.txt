@@ -1,0 +1,157 @@
+ echo "DATABASE_URL=postgresql" && psql "postgresql" -c "\dt public.*"
+DATABASE_URL=postgresql
+psql: error: connection to server on socket "/var/run/postgresql/.s.PGSQL.5432" failed: FATAL:  database "postgresql" does not exist
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ 
+echo "DATABASE_URL=postgresql" && psql "inventory_db" -c "\dt public.*"
+DATABASE_URL=postgresql
+            List of relations
+ Schema |     Name     | Type  |  Owner  
+--------+--------------+-------+---------
+ public | categories   | table | my_user
+ public | chat_history | table | my_user
+ public | items        | table | my_user
+(3 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cat <<'EOF' > /tmp/verify_orders.sql
+WITH item_math AS (
+  SELECT
+    oi.id AS order_item_id,
+    oi.order_id,
+    oi.item_name,
+    oi.unit_price,
+    oi.quantity,
+    ROUND((oi.unit_price * oi.quantity)::numeric, 2) AS gross_line,
+    oi.discount_type AS item_disc_type,
+    oi.discount_value AS item_disc_val,
+    oi.discount_amount AS stored_item_disc,
+    oi.taxable_amount AS stored_item_taxable,
+    oi.gst_rate AS item_gst_rate,
+psql "$DATABASE_URL" -f /tmp/verify_orders.sqlff.gst_amount))::numeric, 2) AS order_total_diff,
+psql:/tmp/verify_orders.sql:49: ERROR:  relation "public.order_items" does not exist
+LINE 18:   FROM public.order_items oi
+                ^
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ grep -E "DATABASE_URL|PGDATABASE|POSTGRES_" /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/.env 2>/dev/null; docker ps
+#DATABASE_URL=postgresql://my_user:root@postgres:5432/inventory_db
+#above comment database url because using your real DB_PASSWORD and GEMINI_API_KEY, and removing or commenting out DATABASE_URL so docker-compose.yml controls it):
+#   u=$(docker exec "$c" printenv POSTGRES_USER 2>/dev/null)
+# grep -E "POSTGRES_|DATABASE_URL" .env 2>/dev/null || true
+# #DATABASE_URL=postgresql://my_user:root@postgres:5432/inventory_db
+# #above comment database url because using your real DB_PASSWORD and GEMINI_API_KEY, and removing or commenting out DATABASE_URL so docker-compose.yml controls it):
+CONTAINER ID   IMAGE                    COMMAND                  CREATED      STATUS                 PORTS                                         NAMES
+0b7a03911ea3   inventory-app-app        "docker-entrypoint.s…"   6 days ago   Up 23 minutes          0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp   inventory_node_app
+ae1af1fb2f89   pgvector/pgvector:pg15   "docker-entrypoint.s…"   6 days ago   Up 3 hours (healthy)   5432/tcp                                      inventory_postgres
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cat <<'EOF' > /tmp/verify_orders.sql
+WITH item_math AS (
+SELECT
+oi.id AS order_item_id,
+oi.order_id,
+oi.item_name,
+oi.unit_price,
+oi.quantity,
+ROUND((oi.unit_price * oi.quantity)::numeric, 2) AS gross_line,
+oi.discount_type AS item_disc_type,
+oi.discount_value AS item_disc_val,
+oi.discount_amount AS stored_item_disc,
+oi.taxable_amount AS stored_item_taxable,
+oi.gst_rate AS item_gst_rate,
+psql "$DATABASE_URL" -f /tmp/verify_orders.sql_js/JS_Advance/nodejs/inventory-app/.env 2>/dev/null && set +a
+psql:/tmp/verify_orders.sql:49: ERROR:  relation "public.order_items" does not exist
+LINE 18: FROM public.order_items oi
+              ^
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec inventory_postgres psql -U my_user -d postgres -c "\l" && docker exec inventory_postgres psql -U my_user -d inventory_db -c "\dt public.*"
+                                                  List of databases
+     Name     |  Owner   | Encoding |  Collate   |   Ctype    | ICU Locale | Locale Provider |   Access privileges   
+--------------+----------+----------+------------+------------+------------+-----------------+-----------------------
+ inventory_db | postgres | UTF8     | en_US.utf8 | en_US.utf8 |            | libc            | 
+ postgres     | postgres | UTF8     | en_US.utf8 | en_US.utf8 |            | libc            | 
+ template0    | postgres | UTF8     | en_US.utf8 | en_US.utf8 |            | libc            | =c/postgres          +
+              |          |          |            |            |            |                 | postgres=CTc/postgres
+ template1    | postgres | UTF8     | en_US.utf8 | en_US.utf8 |            | libc            | =c/postgres          +
+              |          |          |            |            |            |                 | postgres=CTc/postgres
+(4 rows)
+
+                 List of relations
+ Schema |          Name          | Type  |  Owner   
+--------+------------------------+-------+----------
+ public | categories             | table | postgres
+ public | chat_history           | table | postgres
+ public | customers              | table | my_user
+ public | items                  | table | postgres
+ public | order_items            | table | my_user
+ public | order_status_history   | table | my_user
+ public | orders                 | table | my_user
+ public | payment_attempts       | table | my_user
+ public | payment_webhook_events | table | my_user
+ public | session                | table | my_user
+ public | users                  | table | my_user
+(11 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cat <<'EOF' > /tmp/verify_orders.sql
+WITH item_math AS (
+SELECT
+oi.id AS order_item_id,
+oi.order_id,
+oi.item_name,
+oi.unit_price,
+oi.quantity,
+ROUND((oi.unit_price * oi.quantity)::numeric, 2) AS gross_line,
+oi.discount_type AS item_disc_type,
+oi.discount_value AS item_disc_val,
+oi.discount_amount AS stored_item_disc,
+oi.taxable_amount AS stored_item_taxable,
+oi.gst_rate AS item_gst_rate,
+docker exec -i inventory_postgres psql -U my_user -d inventory_db < /tmp/verify_orders.sqlff,
+ id |  status   | order_disc_type | order_disc_val | stored_subtotal | expected_subtotal | stored_total_disc | stored_gst | sum_line_gst | stored_total | expected_total | order_total_diff | max_line_diff 
+----+-----------+-----------------+----------------+-----------------+-------------------+-------------------+------------+--------------+--------------+----------------+------------------+---------------
+ 66 | PENDING   | FIXED           |           5.00 |           58.00 |             58.00 |             12.00 |       2.90 |         2.90 |        60.90 |          60.90 |             0.00 |          0.00
+ 65 | PENDING   | PERCENT         |          10.00 |            8.10 |              8.10 |              1.90 |       0.81 |         0.81 |         8.91 |           8.91 |             0.00 |          0.00
+ 64 | PENDING   |                 |           0.00 |            1.98 |              1.98 |              0.02 |       0.10 |         0.10 |         2.08 |           2.08 |             0.00 |          0.00
+ 63 | PENDING   |                 |           0.00 |            2.00 |              2.00 |              1.00 |       0.10 |         0.10 |         2.10 |           2.10 |             0.00 |          0.00
+ 62 | PENDING   |                 |           0.00 |           65.00 |             65.00 |              5.00 |       3.25 |         3.25 |        68.25 |          68.25 |             0.00 |          0.00
+ 61 | PENDING   |                 |           0.00 |           10.00 |             10.00 |              0.00 |       0.50 |         0.50 |        10.50 |          10.50 |             0.00 |          0.00
+ 60 | PENDING   |                 |           0.00 |           15.00 |             15.00 |              0.00 |       0.75 |         0.75 |        15.75 |          15.75 |             0.00 |          0.00
+ 59 | COMPLETED |                 |           0.00 |            9.00 |              9.00 |              1.00 |       0.45 |         0.45 |         9.45 |           9.45 |             0.00 |          0.00
+ 58 | PENDING   |                 |           0.00 |           61.00 |             61.00 |              0.00 |       3.05 |         3.05 |        64.05 |          64.05 |             0.00 |          0.00
+ 57 | COMPLETED |                 |           0.00 |           80.00 |             80.00 |             10.00 |       4.00 |         4.00 |        84.00 |          84.00 |             0.00 |          0.00
+ 56 | PENDING   |                 |           0.00 |            3.00 |              3.00 |              0.00 |       0.15 |         0.15 |         3.15 |           3.15 |             0.00 |          0.00
+ 55 | PENDING   |                 |           0.00 |            2.00 |              2.00 |              0.00 |       0.10 |         0.10 |         2.10 |           2.10 |             0.00 |          0.00
+ 54 | CANCELLED |                 |           0.00 |           80.00 |              0.00 |             10.00 |       4.00 |         0.00 |        90.00 |          84.00 |             6.00 |         90.00
+ 53 | COMPLETED |                 |           0.00 |           64.00 |             64.00 |              8.00 |       3.20 |         3.20 |        67.20 |          67.20 |             0.00 |          0.00
+ 52 | PENDING   |                 |           0.00 |           60.50 |             60.50 |              5.10 |       0.00 |         0.00 |        63.52 |          60.50 |             3.02 |          2.02
+(15 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT
+  id,
+  order_id,
+  item_name,
+  unit_price,
+  quantity,
+  discount_type,
+  discount_value,
+  discount_amount,
+  taxable_amount,
+  gst_rate,
+  gst_amount,
+"RDER BY order_id DESC, id ASC;mount)::numeric, 2) AS expected_line_total
+ id  | order_id |          item_name          | unit_price | quantity | discount_type | discount_value | discount_amount | taxable_amount | gst_rate | gst_amount | line_total | expected_line_total 
+-----+----------+-----------------------------+------------+----------+---------------+----------------+-----------------+----------------+----------+------------+------------+---------------------
+ 103 |       66 | Signature & Craft Cocktails |      70.00 |        1 | FIXED         |           7.00 |            7.00 |          58.00 |     5.00 |       2.90 |      60.90 |               60.90
+  97 |       65 | tomota                      |      10.00 |        1 | FIXED         |           1.00 |            1.00 |           8.10 |    10.00 |       0.81 |       8.91 |                8.91
+(2 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT id, order_id, item_name, unit_price, quantity, discount_amount, taxable_amount, gst_rate, gst_amount, line_total
+FROM public.order_items
+WHERE order_id IN (54, 52)
+ORDER BY order_id DESC, id ASC;
+"
+ id | order_id |      item_name       | unit_price | quantity | discount_amount | taxable_amount | gst_rate | gst_amount | line_total 
+----+----------+----------------------+------------+----------+-----------------+----------------+----------+------------+------------
+ 77 |       54 | Cold Brew Coffee Keg |      45.00 |        2 |            0.00 |           0.00 |     0.00 |       0.00 |      90.00
+ 72 |       52 | Cold Brew Coffee Keg |      45.00 |        1 |            4.50 |          40.50 |     0.00 |       0.00 |      42.52
+ 73 |       52 | Kunafa               |      20.60 |        1 |            0.60 |          20.00 |     0.00 |       0.00 |      21.00
+(3 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ rm -f /tmp/verify_orders.sql /tmp/orders_client_check.js && ls -la /tmp/verify_orders.sql /tmp/orders_client_check.js 2>/dev/null || echo "Cleaned up temp files"
+Cleaned up temp files

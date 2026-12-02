@@ -978,6 +978,9 @@ for (const line of lines) {
       editLineItemsContainer.innerHTML = "";
     });
 
+    editOrderDiscTypeSelect?.addEventListener("change", recalcEditSubtotal);
+editOrderDiscValInput?.addEventListener("input", recalcEditSubtotal);
+editOrderDiscValInput?.addEventListener("change", recalcEditSubtotal);
     editLineItemsContainer.addEventListener("input", recalcEditSubtotal);
     editLineItemsContainer.addEventListener("change", recalcEditSubtotal);
     editLineItemsContainer.addEventListener("click", (e) => {

@@ -41,7 +41,7 @@ async function getOrders(req, res, next) {
 
     const [itemsRes, customers] = await Promise.all([
       pool.query(
-        `SELECT id, name, price, stock_count
+        `SELECT id, name, price, stock_count, gst_rate, is_weekend_special, weekend_discount_pct
          FROM public.items
          ORDER BY name ASC, id ASC`,
       ),

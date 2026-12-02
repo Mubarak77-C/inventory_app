@@ -63,16 +63,37 @@ function normalizeAndAggregateItems(rawItems) {
       );
     }
 
-    aggregated.set(itemId, (aggregated.get(itemId) || 0) + quantity);
+    const rawDiscType = entry?.discountType ?? entry?.discount_type;
+    const normalizedDiscType = ["FIXED", "PERCENT"].includes(
+      String(rawDiscType || "")
+        .trim()
+        .toUpperCase(),
+    )
+      ? String(rawDiscType).trim().toUpperCase()
+      : "NONE";
+    const rawDiscVal = entry?.discountValue ?? entry?.discount_value ?? 0;
+    const discountValue =
+      normalizedDiscType === "NONE" ? 0 : Math.max(0, Number(rawDiscVal) || 0);
+
+    const existing = aggregated.get(itemId);
+    if (!existing) {
+      aggregated.set(itemId, {
+        itemId,
+        quantity,
+        discountType: normalizedDiscType,
+        discountValue,
+      });
+    } else {
+      existing.quantity += quantity;
+      if (normalizedDiscType !== "NONE") {
+        existing.discountType = normalizedDiscType;
+        existing.discountValue = discountValue;
+      }
+    }
   }
 
   // Deterministic itemId order prevents multi-item lock deadlocks
-  return Array.from(aggregated.entries())
-    .sort((a, b) => a[0] - b[0])
-    .map(([itemId, quantity]) => ({
-      itemId,
-      quantity,
-    }));
+  return Array.from(aggregated.values()).sort((a, b) => a.itemId - b.itemId);
 }
 
 async function getOrderWithItemsByIdempotencyKey(clientOrPool, idempotencyKey) {
@@ -475,39 +496,51 @@ async function listOrders(limit = 50) {
 
   const { rows } = await pool.query(
     `SELECT
-       o.id,
-       o.idempotency_key,
-       o.status,
-       o.total_amount,
-       o.payment_method,
-       o.payment_status,
-       o.payment_reference,
-       o.paid_at,
-       o.created_by,
-       o.customer_id,
-       c.name AS customer_name,
-       c.phone AS customer_phone,
-       c.email AS customer_email,
-       c.address_line1 AS customer_address_line1,
-       c.address_line2 AS customer_address_line2,
-       c.extra_details AS customer_extra_details,
-       o.created_at,
-       o.order_type,
-o.table_number,
-o.order_channel,
-       COALESCE(
-         json_agg(
-           json_build_object(
-             'id', oi.id,
-             'item_id', oi.item_id,
-             'item_name', oi.item_name,
-             'unit_price', oi.unit_price,
-             'quantity', oi.quantity,
-             'line_total', oi.line_total
-           ) ORDER BY oi.id ASC
-         ) FILTER (WHERE oi.id IS NOT NULL),
-         '[]'::json
-       ) AS items
+   o.id,
+   o.idempotency_key,
+   o.status,
+   o.subtotal_amount,
+   o.discount_type,
+   o.discount_value,
+   o.discount_amount,
+   o.gst_rate,
+   o.gst_amount,
+   o.total_amount,
+   o.payment_method,
+   o.payment_status,
+   o.payment_reference,
+   o.paid_at,
+   o.created_by,
+   o.customer_id,
+   c.name AS customer_name,
+   c.phone AS customer_phone,
+   c.email AS customer_email,
+   c.address_line1 AS customer_address_line1,
+   c.address_line2 AS customer_address_line2,
+   c.extra_details AS customer_extra_details,
+   o.created_at,
+   o.order_type,
+   o.table_number,
+   o.order_channel,
+   COALESCE(
+     json_agg(
+       json_build_object(
+         'id', oi.id,
+         'item_id', oi.item_id,
+         'item_name', oi.item_name,
+         'unit_price', oi.unit_price,
+         'quantity', oi.quantity,
+         'discount_type', oi.discount_type,
+         'discount_value', oi.discount_value,
+         'discount_amount', oi.discount_amount,
+         'taxable_amount', oi.taxable_amount,
+         'gst_rate', oi.gst_rate,
+         'gst_amount', oi.gst_amount,
+         'line_total', oi.line_total
+       ) ORDER BY oi.id ASC
+     ) FILTER (WHERE oi.id IS NOT NULL),
+     '[]'::json
+   ) AS items
      FROM public.orders o
      LEFT JOIN public.customers c ON c.id = o.customer_id
      LEFT JOIN public.order_items oi ON oi.order_id = o.id

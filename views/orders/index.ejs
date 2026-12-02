@@ -728,15 +728,17 @@ function recalcSubtotal() {
           ? onlineChannelSelect.value || null
           : null;
 
-      const bodyPayload = {
-        idempotencyKey: currentIdempotencyKey,
-        items,
-        status: targetStatus,
-        customerId,
-        orderType,
-        tableNumber,
-        orderChannel,
-      };
+    const bodyPayload = {
+  idempotencyKey: currentIdempotencyKey,
+  items,
+  discountType,
+  discountValue,
+  status: targetStatus,
+  customerId,
+  orderType,
+  tableNumber,
+  orderChannel,
+};
       if (paymentMethod) {
         bodyPayload.paymentMethod = paymentMethod;
       }
@@ -987,31 +989,35 @@ const reason = editReasonInput.value.trim();
         }
       }
     });
+editForm.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  feedback.innerHTML = "";
 
-    editForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      feedback.innerHTML = "";
+  const orderId = editOrderIdInput.value;
+  const items = Array.from(editLineItemsContainer.querySelectorAll(".edit-line-item")).map((row) => ({
+    itemId: Number(row.querySelector(".edit-item-select").value),
+    quantity: Number(row.querySelector(".edit-qty-input").value),
+    discountType: row.querySelector(".edit-item-disc-type").value,
+    discountValue: Number(row.querySelector(".edit-item-disc-val").value || 0),
+  }));
+  const discountType = editOrderDiscTypeSelect.value;
+  const discountValue = Number(editOrderDiscValInput.value || 0);
+  const reason = editReasonInput.value.trim();
 
-      const orderId = editOrderIdInput.value;
-      const items = Array.from(editLineItemsContainer.querySelectorAll(".edit-line-item")).map((row) => ({
-        itemId: Number(row.querySelector(".edit-item-select").value),
-        quantity: Number(row.querySelector(".edit-qty-input").value),
-      }));
-
-      const reason = editReasonInput.value.trim();
-
-      try {
-        const res = await fetch(`/orders/${orderId}/items`, {
-          method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-          },
-          body: JSON.stringify({
-            items,
-            ...(reason ? { reason } : {}),
-          }),
-        });
+  try {
+    const res = await fetch(`/orders/${orderId}/items`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
+      body: JSON.stringify({
+        items,
+        discountType,
+        discountValue,
+        ...(reason ? { reason } : {}),
+      }),
+    });
 
         const data = await res.json();
 

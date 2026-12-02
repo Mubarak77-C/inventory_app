@@ -721,6 +721,8 @@ const EDITABLE_STATUSES = new Set(["PENDING", "PREPARING", "READY", "SERVED"]);
 async function editOrderItems({
   orderId,
   items,
+  discountType,
+  discountValue,
   changedBy = null,
   reason = null,
 }) {

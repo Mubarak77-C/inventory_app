@@ -165,29 +165,50 @@
     <div id="feedback" style="margin-top: 0.75rem;"></div>
   </section>
 
-  <section id="edit-order-panel" class="card">
-    <h2>Edit Active Order <span id="edit-order-title"></span></h2>
-    <form id="edit-order-form">
-      <input type="hidden" id="edit-order-id" value="" />
-      <div id="edit-line-items"></div>
-      <div class="row" style="margin-top: 0.6rem;">
-        <label style="flex: 1; min-width: 220px;">
-          Reason (optional):
-          <input type="text" id="edit-reason" placeholder="e.g., Added extra drink or fixed quantity" style="width: 100%; max-width: 420px;" />
-        </label>
+ <section id="edit-order-panel" class="card">
+  <h2>Edit Active Order <span id="edit-order-title"></span></h2>
+  <form id="edit-order-form">
+    <input type="hidden" id="edit-order-id" value="" />
+    <div id="edit-line-items"></div>
+
+    <div class="row" style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed #d1d5db;">
+      <label for="edit-order-discount-type">
+        <strong>All-Items Discount:</strong>
+        <select id="edit-order-discount-type" name="discountType">
+          <option value="NONE">None</option>
+          <option value="FIXED">Fixed Amount ($)</option>
+          <option value="PERCENT">Percentage (%)</option>
+        </select>
+      </label>
+      <label for="edit-order-discount-value">
+        <strong>Discount Value:</strong>
+        <input type="number" id="edit-order-discount-value" name="discountValue" min="0" step="0.01" value="0" style="width: 95px;" />
+      </label>
+      <span id="edit-weekend-badge" class="cust-sub" style="margin-top: 0; font-weight: 600; color: #065f46;"></span>
+    </div>
+
+    <div class="row" style="margin-top: 0.6rem;">
+      <label style="flex: 1; min-width: 220px;">
+        Reason (optional):
+        <input type="text" id="edit-reason" placeholder="e.g., Added extra drink or fixed quantity" style="width: 100%; max-width: 420px;" />
+      </label>
+    </div>
+
+    <div class="row" style="justify-content: space-between; margin-top: 0.75rem;">
+      <div class="row" style="margin-bottom: 0;">
+        <button type="button" id="edit-add-row">+ Add Item</button>
+        <button type="submit" class="btn-primary">Save Order Changes</button>
+        <button type="button" id="cancel-edit-btn">Cancel Edit</button>
       </div>
-      <div class="row" style="justify-content: space-between; margin-top: 0.75rem;">
-        <div class="row" style="margin-bottom: 0;">
-          <button type="button" id="edit-add-row">+ Add Item</button>
-          <button type="submit" class="btn-primary">Save Order Changes</button>
-          <button type="button" id="cancel-edit-btn">Cancel Edit</button>
-        </div>
-        <div>
-          Updated Subtotal: <strong id="edit-estimated-total">$0.00</strong>
-        </div>
+      <div id="edit-live-summary">
+        Discount: <strong id="edit-summary-discount">$0.00</strong> ·
+        Net Subtotal: <strong id="edit-estimated-total">$0.00</strong> ·
+        GST: <strong id="edit-summary-gst">$0.00</strong> ·
+        Grand Total: <strong id="edit-summary-grand">$0.00</strong>
       </div>
-    </form>
-  </section>
+    </div>
+  </form>
+</section>
 
   <section class="card">
     <h2>Orders (<%= (orders || []).length %>)</h2>
@@ -765,48 +786,138 @@ function recalcSubtotal() {
       await submitOrder("COMPLETED", quickPaySelect.value);
     });
 
-    function buildEditRow(selectedItemId = "", qty = 1) {
-      const div = document.createElement("div");
-      div.className = "row edit-line-item";
+const editOrderDiscTypeSelect = document.getElementById("edit-order-discount-type");
+const editOrderDiscValInput = document.getElementById("edit-order-discount-value");
+const editWeekendBadge = document.getElementById("edit-weekend-badge");
+const editSummaryDiscountEl = document.getElementById("edit-summary-discount");
+const editSummaryGstEl = document.getElementById("edit-summary-gst");
+const editSummaryGrandEl = document.getElementById("edit-summary-grand");
 
-      const options = [`<option value="" data-price="0">-- Select an item --</option>`];
-      for (const cat of CATALOG_DATA) {
-        const sel = Number(cat.id) === Number(selectedItemId) ? "selected" : "";
-        options.push(
-          `<option value="${cat.id}" data-price="${Number(cat.price)}" ${sel}>#${cat.id} — ${cat.name} ($${Number(cat.price).toFixed(2)} | Stock: ${cat.stock_count})</option>`
-        );
-      }
+function buildEditRow(selectedItemId = "", qty = 1, discType = "NONE", discVal = 0) {
+  const div = document.createElement("div");
+  div.className = "row edit-line-item";
 
-      div.innerHTML = `
-        <label>
-          Item:
-          <select class="edit-item-select" required>${options.join("")}</select>
-        </label>
-        <label>
-          Qty:
-          <input type="number" class="edit-qty-input" min="1" value="${Number(qty) || 1}" required style="width: 78px;" />
-        </label>
-        <span class="edit-line-preview" style="min-width: 90px; font-weight: 600;">$0.00</span>
-        <button type="button" class="edit-remove-row">Remove</button>
-      `;
-      return div;
+  const options = [
+    `<option value="" data-price="0" data-gst-rate="0" data-is-weekend-special="false" data-weekend-discount-pct="0">-- Select an item --</option>`,
+  ];
+  for (const cat of CATALOG_DATA) {
+    const sel = Number(cat.id) === Number(selectedItemId) ? "selected" : "";
+    const gstRate = Number(cat.gst_rate ?? 0);
+    const isWeekend = Boolean(cat.is_weekend_special);
+    const weekendPct = Number(cat.weekend_discount_pct ?? 0);
+    options.push(
+      `<option value="${cat.id}" data-price="${Number(cat.price)}" data-gst-rate="${gstRate}" data-is-weekend-special="${isWeekend}" data-weekend-discount-pct="${weekendPct}" ${sel}>#${cat.id} — ${cat.name} ($${Number(cat.price).toFixed(2)} | Stock: ${cat.stock_count})</option>`
+    );
+  }
+
+  const normDiscType = ["FIXED", "PERCENT"].includes(String(discType || "").toUpperCase())
+    ? String(discType).toUpperCase()
+    : "NONE";
+
+  div.innerHTML = `
+    <label>
+      Item:
+      <select class="edit-item-select" required>${options.join("")}</select>
+    </label>
+    <label>
+      Qty:
+      <input type="number" class="edit-qty-input" min="1" value="${Number(qty) || 1}" required style="width: 78px;" />
+    </label>
+    <label>
+      Item Disc:
+      <select class="edit-item-disc-type">
+        <option value="NONE" ${normDiscType === "NONE" ? "selected" : ""}>None</option>
+        <option value="FIXED" ${normDiscType === "FIXED" ? "selected" : ""}>Fixed ($)</option>
+        <option value="PERCENT" ${normDiscType === "PERCENT" ? "selected" : ""}>Percent (%)</option>
+      </select>
+    </label>
+    <label>
+      Value:
+      <input type="number" class="edit-item-disc-val" min="0" step="0.01" value="${Number(discVal) || 0}" style="width: 82px;" />
+    </label>
+    <span class="edit-line-preview" style="min-width: 110px; font-weight: 600;">$0.00</span>
+    <button type="button" class="edit-remove-row">Remove</button>
+  `;
+  return div;
+}
+
+function recalcEditSubtotal() {
+  const day = new Date().getDay();
+  const isWeekendDay = day === 0 || day === 6;
+  if (editWeekendBadge) {
+    editWeekendBadge.textContent = isWeekendDay
+      ? "Weekend mode active: weekend specials apply"
+      : "Weekday mode: Weekend special auto-discount activates on Sat & Sun";
+  }
+
+  const lineDrafts = [];
+  let grossSubtotal = 0;
+
+  editLineItemsContainer.querySelectorAll(".edit-line-item").forEach((row) => {
+    const select = row.querySelector(".edit-item-select");
+    const qtyInput = row.querySelector(".edit-qty-input");
+    const discTypeSelect = row.querySelector(".edit-item-disc-type");
+    const discValInput = row.querySelector(".edit-item-disc-val");
+    const preview = row.querySelector(".edit-line-preview");
+
+    const option = select ? select.options[select.selectedIndex] : null;
+    const price = option ? Number(option.dataset.price || 0) : 0;
+    const qty = Math.max(0, Number(qtyInput?.value || 0));
+    const gstRate = option ? Math.max(0, Number(option.dataset.gstRate || 0)) : 0;
+    const isWeekendSpecial = option?.dataset.isWeekendSpecial === "true";
+    const weekendPct = option ? Math.max(0, Number(option.dataset.weekendDiscountPct || 0)) : 0;
+
+    const grossLine = price * qty;
+    grossSubtotal += grossLine;
+
+    const weekendDisc = isWeekendDay && isWeekendSpecial
+      ? Math.min(grossLine, grossLine * (weekendPct / 100))
+      : 0;
+    const afterWeekend = Math.max(0, grossLine - weekendDisc);
+
+    const discType = discTypeSelect?.value || "NONE";
+    const discVal = Math.max(0, Number(discValInput?.value || 0));
+    let lineDisc = 0;
+    if (discType === "PERCENT") {
+      lineDisc = Math.min(afterWeekend, afterWeekend * (Math.min(100, discVal) / 100));
+    } else if (discType === "FIXED") {
+      lineDisc = Math.min(afterWeekend, discVal);
     }
 
-    function recalcEditSubtotal() {
-      let total = 0;
-      editLineItemsContainer.querySelectorAll(".edit-line-item").forEach((row) => {
-        const select = row.querySelector(".edit-item-select");
-        const qtyInput = row.querySelector(".edit-qty-input");
-        const preview = row.querySelector(".edit-line-preview");
-        const option = select.options[select.selectedIndex];
-        const price = option ? Number(option.dataset.price || 0) : 0;
-        const qty = Math.max(0, Number(qtyInput.value || 0));
-        const lineSum = price * qty;
-        total += lineSum;
-        preview.textContent = "$" + lineSum.toFixed(2);
-      });
-      editEstimatedTotalEl.textContent = "$" + total.toFixed(2);
-    }
+    const afterLineDisc = Math.max(0, afterWeekend - lineDisc);
+    lineDrafts.push({ preview, afterLineDisc, gstRate, lineDisc: weekendDisc + lineDisc });
+  });
+
+  const afterAllLines = lineDrafts.reduce((sum, l) => sum + l.afterLineDisc, 0);
+  const orderDiscType = editOrderDiscTypeSelect?.value || "NONE";
+  const orderDiscVal = Math.max(0, Number(editOrderDiscValInput?.value || 0));
+  let orderDiscAmt = 0;
+  if (orderDiscType === "PERCENT") {
+    orderDiscAmt = Math.min(afterAllLines, afterAllLines * (Math.min(100, orderDiscVal) / 100));
+  } else if (orderDiscType === "FIXED") {
+    orderDiscAmt = Math.min(afterAllLines, orderDiscVal);
+  }
+
+  let totalDisc = orderDiscAmt;
+  let netSubtotal = 0;
+  let totalGst = 0;
+
+  for (const l of lineDrafts) {
+    totalDisc += l.lineDisc;
+    const share = afterAllLines > 0 ? l.afterLineDisc / afterAllLines : 0;
+    const taxable = Math.max(0, l.afterLineDisc - orderDiscAmt * share);
+    const gstAmt = taxable * (l.gstRate / 100);
+    netSubtotal += taxable;
+    totalGst += gstAmt;
+    l.preview.textContent = "$" + (taxable + gstAmt).toFixed(2);
+  }
+
+  const grandTotal = netSubtotal + totalGst;
+  if (editSummaryDiscountEl) editSummaryDiscountEl.textContent = "$" + totalDisc.toFixed(2);
+  editEstimatedTotalEl.textContent = "$" + netSubtotal.toFixed(2);
+  if (editSummaryGstEl) editSummaryGstEl.textContent = "$" + totalGst.toFixed(2);
+  if (editSummaryGrandEl) editSummaryGrandEl.textContent = "$" + grandTotal.toFixed(2);
+}
 
     document.querySelectorAll(".edit-order-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -823,10 +934,32 @@ function recalcSubtotal() {
           ? targetOrder.items
           : [{}];
 
-        for (const line of lines) {
-          editLineItemsContainer.appendChild(buildEditRow(line.item_id ?? "", line.quantity ?? 1));
-        }
+      // When populating rows on clicking .edit-order-btn:
+editOrderDiscTypeSelect.value = targetOrder.discount_type || "NONE";
+editOrderDiscValInput.value = Number(targetOrder.discount_value || 0);
+for (const line of lines) {
+  editLineItemsContainer.appendChild(
+    buildEditRow(
+      line.item_id ?? "",
+      line.quantity ?? 1,
+      line.discount_type ?? "NONE",
+      line.discount_value ?? 0
+    )
+  );
+}
 
+// When building the PUT payload on editForm submit:
+const items = Array.from(editLineItemsContainer.querySelectorAll(".edit-line-item")).map((row) => ({
+  itemId: Number(row.querySelector(".edit-item-select").value),
+  quantity: Number(row.querySelector(".edit-qty-input").value),
+  discountType: row.querySelector(".edit-item-disc-type").value,
+  discountValue: Number(row.querySelector(".edit-item-disc-val").value || 0),
+}));
+const discountType = editOrderDiscTypeSelect.value;
+const discountValue = Number(editOrderDiscValInput.value || 0);
+const reason = editReasonInput.value.trim();
+
+// Include items, discountType, discountValue, and ...(reason ? { reason } : {}) in JSON.stringify(...)
         recalcEditSubtotal();
         editPanel.style.display = "block";
         editPanel.scrollIntoView({ behavior: "smooth", block: "nearest" });

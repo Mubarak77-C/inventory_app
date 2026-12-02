@@ -902,8 +902,12 @@ async function editOrderItems({
 
     const pricing = calculateOrderPricing({
       rawLines,
-      orderDiscountType: currentOrder.discount_type,
-      orderDiscountValue: currentOrder.discount_value,
+      orderDiscountType:
+        discountType !== undefined ? discountType : currentOrder.discount_type,
+      orderDiscountValue:
+        discountValue !== undefined
+          ? discountValue
+          : currentOrder.discount_value,
     });
 
     for (const snap of pricing.lines) {

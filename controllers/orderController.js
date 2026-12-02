@@ -170,12 +170,16 @@ async function editOrder(req, res, next) {
     const { id } = req.params;
     const items = req.body?.items;
     const reason = req.body?.reason;
+    const discountType = req.body?.discountType ?? req.body?.discount_type;
+    const discountValue = req.body?.discountValue ?? req.body?.discount_value;
     const changedBy =
       req.session?.userId ?? req.session?.user?.id ?? req.user?.id ?? null;
 
     const result = await editOrderItems({
       orderId: id,
       items,
+      discountType,
+      discountValue,
       changedBy,
       reason,
     });

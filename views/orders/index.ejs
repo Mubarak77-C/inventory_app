@@ -1025,9 +1025,9 @@ editForm.addEventListener("submit", async (e) => {
         const data = await res.json();
 
         if (!res.ok) {
-          feedback.innerHTML = `<div class="msg-err"><strong>${data.code || "Error"}:</strong> ${data.error || "Failed to edit order."}</div>`;
-          return;
-        }
+       feedback.innerHTML = `<div class="msg-err"><strong>${data.code || "Error"}:</strong> ${data.error || "Failed to edit order."}</div>`;
+       return;
+     }
 
         feedback.innerHTML = `<div class="msg-ok">Order #${data.order.id} updated — New Total: $${Number(data.order.total_amount).toFixed(2)}.</div>`;
         setTimeout(() => {

@@ -132,7 +132,10 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; font-
         <strong><%= t.table_code %> · <%= t.display_name %></strong>
         <span class="badge <%= bCls %>"><%= t.status %></span>
       </div>
-      <% if (t.is_unserved_5min) { %>
+      <% if (t.status === 'OCCUPIED' && t.occupant_count > t.capacity) { %>
+            <div style="margin-top:6px;"><span class="badge b-cleaning">EXTRA CHAIRS (+<%= t.occupant_count - t.capacity %> OVER <%= t.capacity %> CAP)</span></div>
+          <% } %>
+          <% if (t.is_unserved_5min) { %>
         <div style="margin-top:6px;"><span class="badge b-urgent">5+ MIN UNSERVED</span></div>
       <% } %>
       <div style="font-size:12px;color:#cbd5e1;margin-top:8px;">

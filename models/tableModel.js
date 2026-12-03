@@ -120,7 +120,15 @@ if (curRes.rowCount === 0) {
 }
 const table = curRes.rows[0];
 const nextStatus = ["FREE", "OCCUPIED", "NEEDS_CLEANING"].includes(status) ? status : "FREE";
-const guests = nextStatus === "OCCUPIED" ? Math.max(1, Number(occupantCount) || 1) : 0;
+const rawGuests = Math.max(1, Number(occupantCount) || 1);
+const maxAllowed = Number(table.capacity || 4) + 2;
+if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
+  await client.query("ROLLBACK");
+  const err = new Error(`${table.table_code} max capacity is ${table.capacity} (+2 extra chairs = ${maxAllowed}). Merge an adjacent table for ${rawGuests} guests.`);
+  err.statusCode = 400;
+  throw err;
+}
+const guests = nextStatus === "OCCUPIED" ? rawGuests : 0;
 
 if (nextStatus === "OCCUPIED") {
   const seatedAt = table.status === "OCCUPIED" && table.seated_at ? table.seated_at : new Date();

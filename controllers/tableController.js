@@ -87,7 +87,13 @@ async function simulateTableState(req, res, next) {
 try {
 const tableId = Number(req.params.id);
 const { status, occupantCount } = req.body;
-const updated = await tableModel.setTableState(tableId, { status, occupantCount });
+let updated;
+    try {
+      updated = await tableModel.setTableState(tableId, { status, occupantCount });
+    } catch (e) {
+      if (e.statusCode === 400) return res.redirect("/tableReservation?msg=" + encodeURIComponent(e.message));
+      throw e;
+    }
 if (!updated) {
   return res.status(404).redirect("/tableReservation?msg=" + encodeURIComponent("Table not found."));
 }

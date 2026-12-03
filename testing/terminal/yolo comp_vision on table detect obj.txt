@@ -285,3 +285,5 @@ SO HOW WE WILL RESOLVE AND MAKE SIMPLE UI OF THIS GRID CREATING ,AH I FIND THIS 
 but 
 
 ##
+i had checked not coming alert while tick or without tick it just like back issue it creating while i have selected with multiple table
+ with occupied and need_clean perhap same issue not provide alert

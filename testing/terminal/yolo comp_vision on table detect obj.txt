@@ -137,3 +137,123 @@ which node npm && node -v && npm -v
 /home/ubuntu/.nvm/versions/node/v24.20.0/bin/npm
 v24.20.0
 11.19.0
+
+### started implementing by schemas 
+ docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' << 'EOF'
+CREATE TABLE IF NOT EXISTS public.floor_tables (
+  id SERIAL PRIMARY KEY,
+  table_code VARCHAR(32) NOT NULL UNIQUE,
+  display_name VARCHAR(64) NOT NULL,
+  grid_row INT NOT NULL DEFAULT 1,
+  grid_col INT NOT NULL DEFAULT 1,
+  layout_rows INT NOT NULL DEFAULT 2,
+  layout_cols INT NOT NULL DEFAULT 3,
+  capacity INT NOT NULL DEFAULT 4,
+  status VARCHAR(24) NOT NULL DEFAULT 'FREE'
+    CHECK (status IN ('FREE', 'OCCUPIED', 'NEEDS_CLEANING')),
+  occupant_count INT NOT NULL DEFAULT 0,
+  seated_at TIMESTAMPTZ NULL,
+  waiter_acknowledged_at TIMESTAMPTZ NULL,
+  needs_cleaning_since TIMESTAMPTZ NULL,
+  camera_source VARCHAR(255) DEFAULT 'virtual-cam-1',
+  camera_zone JSONB DEFAULT '{"x":0.1,"y":0.1,"w":0.25,"h":0.25}'::jsonb,
+EOFN public.table_occupancy_sessions (started_at DESC);;NG')),DELETE CASCADE,
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+
+###
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt"'
+                  List of relations
+ Schema |           Name           | Type  |  Owner   
+--------+--------------------------+-------+----------
+ public | categories               | table | postgres
+ public | chat_history             | table | postgres
+ public | customers                | table | my_user
+ public | floor_tables             | table | my_user
+ public | items                    | table | postgres
+ public | order_items              | table | my_user
+ public | order_status_history     | table | my_user
+ public | orders                   | table | my_user
+ public | payment_attempts         | table | my_user
+ public | payment_webhook_events   | table | my_user
+ public | session                  | table | my_user
+ public | table_alerts             | table | my_user
+ public | table_occupancy_sessions | table | my_user
+ public | users                    | table | my_user
+(14 rows)
+
+##
+Verification: models/tableModel.js exists and passes node -c models/tableModel.js with zero syntax errors
+
+Verification: node -c controllers/tableController.js exits with status 0.
+
+Verification: Both syntax checks pass and grep -n "tableRouter" app.js shows the import and app.use("/", tableRouter)
+Verification: views/tableReservation.ejs is created cleanly with no template syntax issues.
+node -c views/tableReservation.ejs
+
+##OUTPUT 
+ grep -n "tableRouter" app.js
+21:const tableRouter = require("./routes/tableRouter");
+132:app.use("/", tableRouter);
+
+node -c views/tableReservation.ejs
+node:internal/modules/esm/get_format:243
+  throw new ERR_UNKNOWN_FILE_EXTENSION(ext, filepath);
+        ^
+
+TypeError [ERR_UNKNOWN_FILE_EXTENSION]: Unknown file extension ".ejs" for /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/views/tableReservation.ejs
+    at Object.getFileProtocolModuleFormat [as file:] (node:internal/modules/esm/get_format:243:9)
+    at defaultGetFormat (node:internal/modules/esm/get_format:283:36)
+    at checkSyntax (node:internal/main/check_syntax:67:20) {
+  code: 'ERR_UNKNOWN_FILE_EXTENSION'
+}
+
+Node.js v24.20.0
+
+i had do testing on localhost 
+T3 · Table 3
+OCCUPIED
+5+ MIN UNSERVED
+Guests: 8 / 4 cap
+Seated Timer: 8m 1s
+Cam: virtual-cam-1 (R1C3)
+Seat
+Empty / Clean
+Free
+Acknowledge Waiter Service 
+here i want to know if table is 4 then how person 8 be seated please do check edge cases , because intentionally added 4 table with more person as 8 ,in real life does it be seated 1 table with 2 person possible or we have to add on table else limit person with table or it possible few chair with more person possible in real life seated be professional like real life incident should happen based on that i think edge case so future will not create any issue
+rest are testing working well till now like build grid 
+seated then alert 
+Active Staff Alerts (5-Min Unserved & Cleaning)
+NEEDS_CLEANING T1 is empty and needs cleaning before next guests.
+Mark Cleaned
+UNSERVED_5MIN T3 has been seated for 5+ minutes without waiter service. Mark Served
+clean , free and 
+T1 · Table 1
+NEEDS_CLEANING
+Guests: 0 / 4 cap
+Waiting to Clean: 6m 50s
+Cam: virtual-cam-1 (R1C1)  all this message display ,· Auto-refreshes every 15s and red green color all status like free,occupied ,need cleaning in orange or maybe golden color displaying
+Weekly Peak-Hour & Waiter Staffing Analytics (Last 7 Days)
+Day	Hour	Sessions	Avg Duration	Peak Guests
+Thu 	22:00 	2 	4.0 min 	10
+Free Tables
+3
+Occupied (Red)
+1
+Needs Cleaning
+1
+Seated Guests
+8
+
+##
+AGAIN TESTED WITH DIFFERENT BUILD GRID WITH 
+Table Count 2
+Rows 2
+Columns 3
+Seats / Table 5
+THEN IT COME 2 COLUMN 1 ROW WITH 2 TABLE THEN WHEN I CLICK SEAT AND THEN 
+BUT WHEN I CREATED WITH GRID PREVIOUS GRID I HAVE TABLE 1 OCCUPIED  AND SOME TABLE WITH ALERT BUT WHAT HAPPEN INSTEAD OF ALERT OR WARNING LIKE EDGE CASES IT CREATED NEW GRID ,DOES IT NOT SOUND OR PRACTICAL SHOULD BE LIKE PROFESSIONAL OR WE WILL MOVE THAT GRID OR NOT GIVE ACCESS SO HE COULD BUILD NEW GRID OR IT ALSO MAKE MISTAKE BY WHOEVER LIKE STAF ADMIN BY MISTAKE HE PRESS GRID THEN WHATEVER DOWN ALREADY CREATED GRID WILL PREVIOUSLY VANISH AND CREATED NEW WHERE HERE DON;T YOU THINK SOMETHING WENT WRONG MESS AND UNPROFESSIONAL GRID BUILD IT WORKING GOOD NOW BUT WHEN PEAK OR RUSH TIME DURING THAT PERIOD ANY PERSON WHO HANDLE THIS TABLERESERVATION WILL MAKE MISTAKE AND PRESS GRID SO HOW WE WILL RESOLVE AND MAKE SIMPLE UI OF THIS GRID CREATING ,AH I FIND THIS BUG EARLY SO WE RESOLVE THIS ISSUE 

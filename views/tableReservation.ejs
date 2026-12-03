@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title><%= title %></title>
+<style>
+body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 20px; background: #0f172a; color: #e2e8f0; }
+a { color: #38bdf8; text-decoration: none; }
+.topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stat-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px; }
+.stat-val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+.panel { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+.form-inline { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+label { display: block; font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+input, select, button { padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 13px; }
+button { cursor: pointer; background: #0284c7; border-color: #0284c7; font-weight: 600; }
+button.secondary { background: #334155; border-color: #475569; }
+button.warn { background: #d97706; border-color: #d97706; color: #111827; }
+.alerts { border-left: 4px solid #ef4444; background: #2a1418; }
+.alert-item { padding: 8px 0; border-bottom: 1px solid #451a1f; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.grid-board { display: grid; grid-template-columns: repeat(<%= layout.cols %>, minmax(220px, 1fr)); gap: 14px; }
+.t-card { border-radius: 10px; padding: 14px; border: 2px solid; background: #0f172a; }
+.t-free { border-color: #22c55e; }
+.t-occupied { border-color: #ef4444; }
+.t-cleaning { border-color: #f59e0b; }
+.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.b-free { background: #14532d; color: #86efac; }
+.b-occupied { background: #7f1d1d; color: #fca5a5; }
+.b-cleaning { background: #78350f; color: #fcd34d; }
+.b-urgent { background: #dc2626; color: #ffffff; margin-left: 6px; }
+.sim-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; font-size: 13px; }
+.flash { background: #064e3b; border: 1px solid #10b981; color: #a7f3d0; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<div class="topbar">
+<div>
+  <h1 style="margin:0;">Table Occupancy & Floor Control</h1>
+  <div style="font-size:13px;color:#94a3b8;margin-top:4px;">
+    <a href="/items">Back to Inventory</a> · Auto-refreshes every 15s
+  </div>
+</div>
+<div>
+  <% if (currentUser) { %>
+    <span style="font-size:13px;color:#cbd5e1;">Signed in as <strong><%= currentUser.username %></strong> (<%= currentUser.role %>)</span>
+  <% } %>
+</div>
+</div>
+
+<% if (flashMessage) { %>
+<div class="flash"><%= flashMessage %></div>
+<% } %>
+
+<div class="stats">
+<div class="stat-card"><div>Free Tables</div><div class="stat-val" style="color:#4ade80;"><%= stats.freeCount %></div></div>
+<div class="stat-card"><div>Occupied (Red)</div><div class="stat-val" style="color:#f87171;"><%= stats.occupiedCount %></div></div>
+<div class="stat-card"><div>Needs Cleaning</div><div class="stat-val" style="color:#fbbf24;"><%= stats.cleaningCount %></div></div>
+<div class="stat-card"><div>Seated Guests</div><div class="stat-val"><%= stats.activeGuests %></div></div>
+</div>
+
+<div class="panel">
+<h2 style="margin-top:0;font-size:16px;">Custom Grid Generator (Table Count + Rows / Columns)</h2>
+<form class="form-inline" action="/tableReservation/layout" method="POST">
+  <div>
+    <label for="tableCount">Table Count</label>
+    <input id="tableCount" name="tableCount" type="number" min="1" max="60" value="<%= layout.tableCount %>" required />
+  </div>
+  <div>
+    <label for="rows">Rows</label>
+    <input id="rows" name="rows" type="number" min="1" max="12" value="<%= layout.rows %>" required />
+  </div>
+  <div>
+    <label for="cols">Columns</label>
+    <input id="cols" name="cols" type="number" min="1" max="12" value="<%= layout.cols %>" required />
+  </div>
+  <div>
+    <label for="defaultCapacity">Seats / Table</label>
+    <input id="defaultCapacity" name="defaultCapacity" type="number" min="1" max="20" value="<%= layout.defaultCapacity %>" required />
+  </div>
+  <div>
+    <label for="cameraSource">Camera Source</label>
+    <input id="cameraSource" name="cameraSource" type="text" value="<%= layout.cameraSource %>" />
+  </div>
+  <button type="submit">Build Grid</button>
+</form>
+</div>
+
+<div class="panel alerts">
+<h2 style="margin-top:0;font-size:16px;">Active Staff Alerts (5-Min Unserved & Cleaning)</h2>
+<% if (!activeAlerts || activeAlerts.length === 0) { %>
+  <div style="font-size:13px;color:#94a3b8;">No active alerts right now.</div>
+<% } else { %>
+  <% activeAlerts.forEach(function(a) { %>
+    <div class="alert-item">
+      <div>
+        <span class="badge <%= a.alert_type === 'UNSERVED_5MIN' ? 'b-urgent' : 'b-cleaning' %>"><%= a.alert_type %></span>
+        <span style="margin-left:8px;"><%= a.message %></span>
+      </div>
+      <form action="/tableReservation/<%= a.table_id %>/acknowledge" method="POST" style="margin:0;">
+        <input type="hidden" name="action" value="<%= a.alert_type === 'UNSERVED_5MIN' ? 'serve' : 'clean' %>" />
+        <button type="submit" class="secondary"><%= a.alert_type === 'UNSERVED_5MIN' ? 'Mark Served' : 'Mark Cleaned' %></button>
+      </form>
+    </div>
+  <% }); %>
+<% } %>
+</div>
+
+<div class="panel">
+<h2 style="margin-top:0;font-size:16px;">Next-Table-Free Prediction (Host Queue Helper)</h2>
+<% if (prediction && prediction.nextTable) { %>
+  <div style="font-size:14px;">
+    Likely next free: <strong><%= prediction.nextTable.table_code %></strong> (<%= prediction.nextTable.occupant_count %> guests, seated <%= formatDuration(prediction.nextTable.elapsed_seconds) %>) — est. <strong>~<%= formatDuration(prediction.nextTable.est_remaining_seconds) %></strong> remaining (avg turn: <%= formatDuration(prediction.avgTurnSeconds) %>).
+  </div>
+<% } else { %>
+  <div style="font-size:13px;color:#94a3b8;">No occupied tables right now; free tables are available immediately.</div>
+<% } %>
+</div>
+
+<div class="panel">
+<h2 style="margin-top:0;font-size:16px;">Live Floor Grid (<%= layout.rows %> Rows × <%= layout.cols %> Cols · <%= tables.length %> Tables)</h2>
+<div class="grid-board">
+  <% tables.forEach(function(t) {
+       const cls = t.status === 'FREE' ? 't-free' : (t.status === 'OCCUPIED' ? 't-occupied' : 't-cleaning');
+       const bCls = t.status === 'FREE' ? 'b-free' : (t.status === 'OCCUPIED' ? 'b-occupied' : 'b-cleaning');
+  %>
+    <div class="t-card <%= cls %>">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong><%= t.table_code %> · <%= t.display_name %></strong>
+        <span class="badge <%= bCls %>"><%= t.status %></span>
+      </div>
+      <% if (t.is_unserved_5min) { %>
+        <div style="margin-top:6px;"><span class="badge b-urgent">5+ MIN UNSERVED</span></div>
+      <% } %>
+      <div style="font-size:12px;color:#cbd5e1;margin-top:8px;">
+        Guests: <strong><%= t.occupant_count %></strong> / <%= t.capacity %> cap<br />
+        <% if (t.status === 'OCCUPIED') { %>
+          Seated Timer: <strong><%= formatDuration(t.seated_seconds) %></strong>
+        <% } else if (t.status === 'NEEDS_CLEANING') { %>
+          Waiting to Clean: <strong><%= formatDuration(t.cleaning_seconds) %></strong>
+        <% } else { %>
+          Ready for guests
+        <% } %>
+        <br /><span style="color:#64748b;">Cam: <%= t.camera_source %> (R<%= t.grid_row %>C<%= t.grid_col %>)</span>
+      </div>
+
+      <form class="sim-row" action="/tableReservation/<%= t.id %>/simulate" method="POST">
+        <input type="number" name="occupantCount" min="1" max="20" value="<%= Math.max(1, t.occupant_count || 2) %>" style="width:54px;" title="Guest count" />
+        <button type="submit" name="status" value="OCCUPIED">Seat</button>
+        <button type="submit" name="status" value="NEEDS_CLEANING" class="warn">Empty / Clean</button>
+        <button type="submit" name="status" value="FREE" class="secondary">Free</button>
+      </form>
+
+      <% if (t.status === 'OCCUPIED' && !t.waiter_acknowledged_at) { %>
+        <form action="/tableReservation/<%= t.id %>/acknowledge" method="POST" style="margin-top:6px;">
+          <input type="hidden" name="action" value="serve" />
+          <button type="submit" class="secondary" style="width:100%;">Acknowledge Waiter Service</button>
+        </form>
+      <% } %>
+    </div>
+  <% }); %>
+</div>
+</div>
+
+<div class="panel">
+<h2 style="margin-top:0;font-size:16px;">Weekly Peak-Hour & Waiter Staffing Analytics (Last 7 Days)</h2>
+<% if (!weeklyPeak || weeklyPeak.length === 0) { %>
+  <div style="font-size:13px;color:#94a3b8;">Seat and clear tables to build weekly peak-hour history.</div>
+<% } else { %>
+  <table>
+    <thead>
+      <tr><th>Day</th><th>Hour</th><th>Sessions</th><th>Avg Duration</th><th>Peak Guests</th></tr>
+    </thead>
+    <tbody>
+      <% weeklyPeak.forEach(function(w) { %>
+        <tr>
+          <td><%= w.day_name %></td>
+          <td><%= String(w.hour_of_day).padStart(2, '0') %>:00</td>
+          <td><%= w.session_count %></td>
+          <td><%= w.avg_minutes %> min</td>
+          <td><%= w.total_guests %></td>
+        </tr>
+      <% }); %>
+    </tbody>
+  </table>
+<% } %>
+</div>
+
+<script>
+setTimeout(function () { window.location.reload(); }, 15000);
+</script>
+</body>
+</html>

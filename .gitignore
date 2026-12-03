@@ -6,3 +6,4 @@ dist/
 repomix-output.*
 pgdata/
 postgres_data/
+backups/*.sql

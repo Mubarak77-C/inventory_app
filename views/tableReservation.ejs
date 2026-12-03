@@ -6,9 +6,11 @@
 <title><%= title %></title>
 <style>
 body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 20px; background: #0f172a; color: #e2e8f0; }
+    .page-box { max-width: 1280px; margin: 0 auto; }
+    .page-box { max-width: 1280px; margin: 0 auto; }
 a { color: #38bdf8; text-decoration: none; }
 .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.stats { display: grid; grid-template-columns: repeat(<%= Math.max(1, Math.min(layout.cols, tables.length || layout.cols)) %>, minmax(220px, 1fr))); gap: 12px; margin-bottom: 18px; }
 .stat-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px; }
 .stat-val { font-size: 24px; font-weight: 700; margin-top: 4px; }
 .panel { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 18px; }
@@ -37,6 +39,7 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; font-
 </style>
 </head>
 <body>
+  <div class="page-box">
 <div class="topbar">
 <div>
   <h1 style="margin:0;">Table Occupancy & Floor Control</h1>
@@ -62,8 +65,9 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; font-
 <div class="stat-card"><div>Seated Guests</div><div class="stat-val"><%= stats.activeGuests %></div></div>
 </div>
 
-<div class="panel">
-<h2 style="margin-top:0;font-size:16px;">Custom Grid Generator (Table Count + Rows / Columns)</h2>
+<details class="panel">
+<summary style="cursor:pointer;font-weight:700;font-size:16px;">Floor Layout Builder (Admin Only — Click to Expand)</summary>
+<p style="font-size:12px;color:#94a3b8;margin:8px 0 12px;">Blocked automatically if any table is occupied/cleaning or has open alerts unless Force Reset is checked.</p>
 <form class="form-inline" action="/tableReservation/layout" method="POST">
   <div>
     <label for="tableCount">Table Count</label>
@@ -85,9 +89,12 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; font-
     <label for="cameraSource">Camera Source</label>
     <input id="cameraSource" name="cameraSource" type="text" value="<%= layout.cameraSource %>" />
   </div>
+  <label style="display:flex;align-items:center;gap:6px;margin:0 6px;color:#fbbf24;">
+    <input type="checkbox" name="forceReset" value="yes" /> Force Reset
+  </label>
   <button type="submit">Build Grid</button>
 </form>
-</div>
+</details>
 
 <div class="panel alerts">
 <h2 style="margin-top:0;font-size:16px;">Active Staff Alerts (5-Min Unserved & Cleaning)</h2>

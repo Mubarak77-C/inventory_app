@@ -29,3 +29,570 @@ Please let me know if you need assistance with anything else!
     GETTING REPORT SO WE HAVE TO FIX THIS ISSUE
     meAN The database MUST reflects records up to the timestamps provided (the newest record is Mon Nov 16 2026).TO LIVE CONVERT 
               
+
+              ##ISSUE FIXING IT 
+
+              cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+grep -rn -C 15 "chatbot" routes/ controllers/ services/ models/ views/
+routes/itemRouter.js-2-const { Router } = require("express");
+routes/itemRouter.js-3-const itemController = require("../controllers/itemController");
+routes/itemRouter.js-4-const multer = require("multer");
+routes/itemRouter.js-5-const {
+routes/itemRouter.js-6-  generateItemDescription,
+routes/itemRouter.js-7-  suggestCategory,
+routes/itemRouter.js-8-} = require("../services/geminiService");
+routes/itemRouter.js-9-const categoryModel = require("../models/categoryModel");
+routes/itemRouter.js-10-const { requireAdmin } = require("../middleware/authMiddleware");
+routes/itemRouter.js-11-
+routes/itemRouter.js-12-const router = Router();
+routes/itemRouter.js-13-const upload = multer({ storage: multer.memoryStorage() });
+routes/itemRouter.js-14-
+routes/itemRouter.js-15-// Public read & AI/report routes (must stay ABOVE any /:id routes)
+routes/itemRouter.js-16-router.get("/", itemController.getItemsList);
+routes/itemRouter.js:17:router.get("/chatbot", itemController.renderChatbotPage);
+routes/itemRouter.js:18:router.post("/chatbot", itemController.handleChatQuery);
+routes/itemRouter.js:19:router.post("/chatbot/clear", itemController.clearChat);
+routes/itemRouter.js-20-router.get("/restock-advisor", itemController.getRestockAdvisorReport);
+routes/itemRouter.js-21-router.get("/export-pdf", itemController.exportInventoryPDF);
+routes/itemRouter.js-22-
+routes/itemRouter.js-23-router.post(
+routes/itemRouter.js-24-  "/scan-image",
+routes/itemRouter.js-25-  upload.single("itemImage"),
+routes/itemRouter.js-26-  itemController.scanItemImage,
+routes/itemRouter.js-27-);
+routes/itemRouter.js-28-
+routes/itemRouter.js-29-router.post("/generate-description", async (req, res) => {
+routes/itemRouter.js-30-  try {
+routes/itemRouter.js-31-    const { name, categoryName } = req.body;
+routes/itemRouter.js-32-    if (!name) {
+routes/itemRouter.js-33-      return res.status(400).json({ error: "Item name is required" });
+routes/itemRouter.js-34-    }
+--
+controllers/itemController.js-325-    }
+controllers/itemController.js-326-
+controllers/itemController.js-327-    const report = await generateRestockAdvice(lowStockItems);
+controllers/itemController.js-328-
+controllers/itemController.js-329-    res.render("restockAdvisor", {
+controllers/itemController.js-330-      title: "AI Restock Advisor",
+controllers/itemController.js-331-      report,
+controllers/itemController.js-332-      lowStockItems,
+controllers/itemController.js-333-    });
+controllers/itemController.js-334-  } catch (err) {
+controllers/itemController.js-335-    console.error("Error in restock advisor controller:", err);
+controllers/itemController.js-336-    res.status(500).send("Internal Server Error");
+controllers/itemController.js-337-  }
+controllers/itemController.js-338-}
+controllers/itemController.js-339-
+controllers/itemController.js:340:// tracking chatbot and render save to table history_chat
+controllers/itemController.js:341:// Render the chatbot UI page
+controllers/itemController.js-342-async function renderChatbotPage(req, res) {
+controllers/itemController.js-343-  try {
+controllers/itemController.js-344-    const history = await itemModel.getChatHistory(30); // Load last 30 messages
+controllers/itemController.js:345:    res.render("chatbot", {
+controllers/itemController.js-346-      title: "AI Inventory Assistant",
+controllers/itemController.js-347-      history,
+controllers/itemController.js-348-    });
+controllers/itemController.js-349-  } catch (err) {
+controllers/itemController.js:350:    console.error("Error rendering chatbot page:", err);
+controllers/itemController.js-351-    res.status(500).send("Internal Server Error");
+controllers/itemController.js-352-  }
+controllers/itemController.js-353-}
+controllers/itemController.js-354-
+controllers/itemController.js-355-async function handleChatQuery(req, res) {
+controllers/itemController.js-356-  try {
+controllers/itemController.js-357-    const { question } = req.body;
+controllers/itemController.js-358-    if (!question || !question.trim()) {
+controllers/itemController.js:359:      return res.redirect("/items/chatbot");
+controllers/itemController.js-360-    }
+controllers/itemController.js-361-
+controllers/itemController.js-362-    const cleanQuestion = question.trim();
+controllers/itemController.js-363-
+controllers/itemController.js-364-    // 1. Embed the user's question & fetch categories + summary stats in parallel
+controllers/itemController.js-365-    const [questionEmbedding, categories, summaryStats] = await Promise.all([
+controllers/itemController.js-366-      generateEmbedding(cleanQuestion),
+controllers/itemController.js-367-      categoryModel.getAllCategories(),
+controllers/itemController.js-368-      itemModel.getInventorySummary(),
+controllers/itemController.js-369-    ]);
+controllers/itemController.js-370-
+controllers/itemController.js-371-    // 2. Vector RAG Retrieval: fetch ONLY semantically relevant items via pgvector
+controllers/itemController.js-372-    let relevantItems = [];
+controllers/itemController.js-373-    if (questionEmbedding) {
+controllers/itemController.js-374-      relevantItems = await itemModel.ragSearchItems(
+--
+controllers/itemController.js-394-    // 4. Save to database with a snapshot matching your original schema + summary stats
+controllers/itemController.js-395-    const snapshotData = {
+controllers/itemController.js-396-      itemCount: summaryStats.total_unique_items,
+controllers/itemController.js-397-      retrievedCount: relevantItems.length,
+controllers/itemController.js-398-      totalInventoryValue: summaryStats.total_inventory_value,
+controllers/itemController.js-399-      items: relevantItems.map((i) => ({
+controllers/itemController.js-400-        name: i.name,
+controllers/itemController.js-401-        stock: i.stock_count,
+controllers/itemController.js-402-        price: i.price,
+controllers/itemController.js-403-        added_at: i.created_at,
+controllers/itemController.js-404-      })),
+controllers/itemController.js-405-    };
+controllers/itemController.js-406-
+controllers/itemController.js-407-    await itemModel.saveChatMessage(cleanQuestion, answer, snapshotData);
+controllers/itemController.js-408-
+controllers/itemController.js:409:    res.redirect("/items/chatbot");
+controllers/itemController.js-410-  } catch (err) {
+controllers/itemController.js-411-    console.error("Error handling chat query:", err);
+controllers/itemController.js-412-    res.status(500).send("Internal Server Error");
+controllers/itemController.js-413-  }
+controllers/itemController.js-414-}
+controllers/itemController.js-415-
+controllers/itemController.js-416-async function clearChat(req, res) {
+controllers/itemController.js-417-  try {
+controllers/itemController.js-418-    await itemModel.clearChatHistory();
+controllers/itemController.js:419:    res.redirect("/items/chatbot");
+controllers/itemController.js-420-  } catch (err) {
+controllers/itemController.js-421-    console.error("Error clearing chat history:", err);
+controllers/itemController.js-422-    res.status(500).send("Internal Server Error");
+controllers/itemController.js-423-  }
+controllers/itemController.js-424-}
+controllers/itemController.js-425-
+controllers/itemController.js-426-async function scanItemImage(req, res) {
+controllers/itemController.js-427-  try {
+controllers/itemController.js-428-    if (!req.file) {
+controllers/itemController.js-429-      return res.status(400).json({ error: "No image uploaded" });
+controllers/itemController.js-430-    }
+controllers/itemController.js-431-
+controllers/itemController.js-432-    const extractedData = await extractItemFromImage(
+controllers/itemController.js-433-      req.file.buffer,
+controllers/itemController.js-434-      req.file.mimetype,
+--
+services/geminiService.js-124-
+services/geminiService.js-125-// Available Categories: ${categoryContext}
+services/geminiService.js-126-
+services/geminiService.js-127-// Current Inventory Records:
+services/geminiService.js-128-// ${inventoryContext}
+services/geminiService.js-129-
+services/geminiService.js-130-// User Question: "${userQuestion}"`;
+services/geminiService.js-131-
+services/geminiService.js-132-//     const response = await ai.models.generateContent({
+services/geminiService.js-133-//       model: "gemini-3.5-flash-lite",
+services/geminiService.js-134-//       contents: prompt,
+services/geminiService.js-135-//     });
+services/geminiService.js-136-
+services/geminiService.js-137-//     return response.text.trim();
+services/geminiService.js-138-//   } catch (err) {
+services/geminiService.js:139://     console.error("Error in AI chatbot assistant:", err);
+services/geminiService.js-140-//     return "Sorry, I am having trouble connecting to the inventory assistant right now.";
+services/geminiService.js-141-//   }
+services/geminiService.js-142-// }
+services/geminiService.js-143-
+services/geminiService.js-144-async function extractItemFromImage(imageBuffer, mimeType) {
+services/geminiService.js-145-  try {
+services/geminiService.js-146-    // Convert image buffer to the inline format expected by @google/genai
+services/geminiService.js-147-    const imagePart = {
+services/geminiService.js-148-      inlineData: {
+services/geminiService.js-149-        data: imageBuffer.toString("base64"),
+services/geminiService.js-150-        mimeType: mimeType,
+services/geminiService.js-151-      },
+services/geminiService.js-152-    };
+services/geminiService.js-153-
+services/geminiService.js-154-    const prompt = `Analyze this image (which may be a product, receipt, or invoice) and extract inventory details for a new item.
+--
+services/geminiService.js-230-
+services/geminiService.js-231-Available Categories: ${categoryContext}
+services/geminiService.js-232-
+services/geminiService.js-233-Current Inventory Records:
+services/geminiService.js-234-${inventoryContext}
+services/geminiService.js-235-
+services/geminiService.js-236-User Question: "${userQuestion}"`;
+services/geminiService.js-237-
+services/geminiService.js-238-    const response = await generateWithRetry(ai, {
+services/geminiService.js-239-      model: "gemini-3.5-flash-lite",
+services/geminiService.js-240-      contents: prompt,
+services/geminiService.js-241-    });
+services/geminiService.js-242-
+services/geminiService.js-243-    return response.text.trim();
+services/geminiService.js-244-  } catch (err) {
+services/geminiService.js:245:    console.error("Error in AI chatbot assistant:", err);
+services/geminiService.js-246-    if (err.status === 503 || err.status === 429) {
+services/geminiService.js-247-      return "⚠️ Gemini AI is temporarily experiencing high demand. Please try asking again in a few seconds.";
+services/geminiService.js-248-    }
+services/geminiService.js-249-    return "Sorry, I am having trouble connecting to the inventory assistant right now.";
+services/geminiService.js-250-  }
+services/geminiService.js-251-}
+services/geminiService.js-252-
+services/geminiService.js-253-module.exports = {
+services/geminiService.js-254-  generateItemDescription,
+services/geminiService.js-255-  suggestCategory,
+services/geminiService.js-256-  generateRestockAdvice,
+services/geminiService.js-257-  askInventoryAssistant,
+services/geminiService.js-258-  extractItemFromImage,
+services/geminiService.js-259-  generateEmbedding,
+services/geminiService.js-260-  generateWithRetry,
+--
+views/partials/header.ejs-28-          >📦 Inventory Dashboard</a
+views/partials/header.ejs-29-        >
+views/partials/header.ejs-30-          <% if (canManage) { %>
+views/partials/header.ejs-31-          <a href="/items/new" class="hover:text-indigo-300 transition"
+views/partials/header.ejs-32-            >+ Add Item</a
+views/partials/header.ejs-33-          >
+views/partials/header.ejs-34-        <% } %>
+views/partials/header.ejs-35-        <a href="/categories" class="hover:text-indigo-300 transition"
+views/partials/header.ejs-36-          >📂 Categories</a
+views/partials/header.ejs-37-        >
+views/partials/header.ejs-38-        <a
+views/partials/header.ejs-39-          href="/items/restock-advisor"
+views/partials/header.ejs-40-          class="hover:text-indigo-300 transition"
+views/partials/header.ejs-41-          >🤖 AI Restock Advisor</a
+views/partials/header.ejs-42-        >
+views/partials/header.ejs:43:        <a href="/items/chatbot" class="hover:text-indigo-300 transition"
+views/partials/header.ejs-44-          >💬 AI Chatbot</a
+views/partials/header.ejs-45-        >
+views/partials/header.ejs-46-      </div>
+views/partials/header.ejs-47-
+views/partials/header.ejs-48-      <!-- Right-side Auth Section -->
+views/partials/header.ejs-49-           <!-- Right-side Auth Section -->
+views/partials/header.ejs-50-      <div class="flex items-center space-x-4 text-sm">
+views/partials/header.ejs-51-        <% if (currentUser) { %>
+views/partials/header.ejs-52-          <span
+views/partials/header.ejs-53-            class="bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 px-3 py-1 rounded-full text-xs font-medium"
+views/partials/header.ejs-54-          >
+views/partials/header.ejs-55-            🛡️ <%= currentUser.role.toUpperCase() %>: <%= currentUser.username %>
+views/partials/header.ejs-56-          </span>
+views/partials/header.ejs-57-          <form action="/logout" method="POST" class="inline">
+views/partials/header.ejs-58-            <button
+--
+views/chatbot.ejs:1:<!-- views/chatbot.ejs -->
+views/chatbot.ejs-2-<!DOCTYPE html>
+views/chatbot.ejs-3-<html lang="en">
+views/chatbot.ejs-4-<head>
+views/chatbot.ejs-5-  <meta charset="UTF-8">
+views/chatbot.ejs-6-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+views/chatbot.ejs-7-  <title><%= title %></title>
+views/chatbot.ejs-8-  <script src="https://cdn.tailwindcss.com"></script>
+views/chatbot.ejs-9-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+views/chatbot.ejs-10-  <style> body { font-family: 'Inter', sans-serif; } </style>
+views/chatbot.ejs-11-</head>
+views/chatbot.ejs-12-<body class="bg-gray-50 text-gray-900 min-h-screen flex flex-col justify-between">
+views/chatbot.ejs-13-
+views/chatbot.ejs-14-  <div>
+views/chatbot.ejs-15-    <%- include('partials/header', { title: title }) %>
+views/chatbot.ejs-16-
+views/chatbot.ejs-17-    <main class="max-w-4xl mx-auto px-4 py-8">
+views/chatbot.ejs-18-      
+views/chatbot.ejs-19-      <!-- Header & Clear History Button -->
+views/chatbot.ejs-20-      <div class="mb-6 flex justify-between items-center">
+views/chatbot.ejs-21-        <div>
+views/chatbot.ejs-22-          <h1 class="text-2xl font-bold text-gray-900">💬 AI Inventory Chatbot & History</h1>
+views/chatbot.ejs-23-          <p class="text-sm text-gray-500 mt-1">Persistent session log with timestamped database snapshots.</p>
+views/chatbot.ejs-24-        </div>
+views/chatbot.ejs-25-        <div class="flex items-center gap-3">
+views/chatbot.ejs-26-          <% if (history && history.length > 0) { %>
+views/chatbot.ejs:27:            <form action="/items/chatbot/clear" method="POST">
+views/chatbot.ejs-28-              <button type="submit" class="bg-red-50 hover:bg-red-100 text-red-600 px-3 py-2 rounded-lg text-xs font-semibold transition cursor-pointer">
+views/chatbot.ejs-29-                🗑️ Clear History
+views/chatbot.ejs-30-              </button>
+views/chatbot.ejs-31-            </form>
+views/chatbot.ejs-32-          <% } %>
+views/chatbot.ejs-33-          <a href="/items" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg text-sm font-medium transition">
+views/chatbot.ejs-34-            &larr; Dashboard
+views/chatbot.ejs-35-          </a>
+views/chatbot.ejs-36-        </div>
+views/chatbot.ejs-37-      </div>
+views/chatbot.ejs-38-
+views/chatbot.ejs-39-      <!-- Chat History Container -->
+views/chatbot.ejs-40-      <div id="chat-container" class="bg-white rounded-xl border border-gray-200 shadow-sm p-6 mb-6 h-[500px] overflow-y-auto flex flex-col space-y-6">
+views/chatbot.ejs-41-        
+views/chatbot.ejs-42-        <% if (!history || history.length === 0) { %>
+--
+views/chatbot.ejs-68-                <%= chat.ai_response %>
+views/chatbot.ejs-69-                
+views/chatbot.ejs-70-                <% if (chat.inventory_snapshot) { %>
+views/chatbot.ejs-71-                  <div class="mt-2 pt-2 border-t border-gray-200 text-[11px] text-gray-400 flex items-center gap-1">
+views/chatbot.ejs-72-                    <span>📌 Snapshot context: <%= chat.inventory_snapshot.itemCount || 0 %> total tracked records at query time</span>
+views/chatbot.ejs-73-                  </div>
+views/chatbot.ejs-74-                <% } %>
+views/chatbot.ejs-75-              </div>
+views/chatbot.ejs-76-            </div>
+views/chatbot.ejs-77-          <% }) %>
+views/chatbot.ejs-78-        <% } %>
+views/chatbot.ejs-79-
+views/chatbot.ejs-80-      </div>
+views/chatbot.ejs-81-
+views/chatbot.ejs-82-      <!-- Input Form -->
+views/chatbot.ejs:83:      <form action="/items/chatbot" method="POST" class="flex gap-3">
+views/chatbot.ejs-84-        <input type="text" name="question" id="questionInput" placeholder="Ask a question about your inventory..." required
+views/chatbot.ejs-85-               class="flex-1 px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-indigo-500 focus:border-indigo-500 shadow-sm">
+views/chatbot.ejs-86-        <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl text-sm font-medium shadow-sm transition cursor-pointer">
+views/chatbot.ejs-87-          Send 🚀
+views/chatbot.ejs-88-        </button>
+views/chatbot.ejs-89-      </form>
+views/chatbot.ejs-90-
+views/chatbot.ejs-91-    </main>
+views/chatbot.ejs-92-  </div>
+views/chatbot.ejs-93-
+views/chatbot.ejs-94-  <script>
+views/chatbot.ejs-95-    // Auto-scroll chat box to bottom on load
+views/chatbot.ejs-96-    const chatContainer = document.getElementById('chat-container');
+views/chatbot.ejs-97-    chatContainer.scrollTop = chatContainer.scrollHeight;
+views/chatbot.ejs-98-
+
+##
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT
+  DATE(COALESCE(paid_at, created_at) AT TIME ZONE 'UTC') AS sale_day,
+  COUNT(*) AS order_count,
+  SUM(total_amount) AS total_sales
+FROM public.orders
+WHERE status = 'COMPLETED' OR payment_status = 'PAID'
+GROUP BY 1
+ORDER BY total_sales DESC;
+"
+  sale_day  | order_count | total_sales 
+------------+-------------+-------------
+ 2026-11-24 |          14 |      713.47
+ 2026-11-28 |           5 |      184.60
+ 2026-11-25 |           4 |      120.00
+ 2026-11-30 |           1 |       84.00
+ 2026-11-26 |           4 |       79.99
+ 2026-12-02 |           1 |       60.90
+ 2026-11-27 |           3 |       52.00
+ 2026-11-23 |           1 |       45.99
+ 2026-12-01 |           1 |        9.45
+(9 rows)
+
+##
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+sed -n '370,405p' controllers/itemController.js && \
+sed -n '170,245p' services/geminiService.js
+
+    // 2. Vector RAG Retrieval: fetch ONLY semantically relevant items via pgvector
+    let relevantItems = [];
+    if (questionEmbedding) {
+      relevantItems = await itemModel.ragSearchItems(
+        questionEmbedding,
+        cleanQuestion,
+        15,
+      );
+    }
+
+    // Fallback: if question is broad (e.g., "give me an overview") and vector search
+    // returns 0 items above the 0.57 threshold, load top 10 items so Gemini has context
+    if (relevantItems.length === 0) {
+      relevantItems = await itemModel.getFilteredItems("", "", "", 10, 0);
+    }
+
+    // 3. Ask Gemini with ONLY the retrieved relevant items (keeps Array format compatible!)
+    const answer = await askInventoryAssistant(
+      cleanQuestion,
+      relevantItems,
+      categories,
+    );
+
+    // 4. Save to database with a snapshot matching your original schema + summary stats
+    const snapshotData = {
+      itemCount: summaryStats.total_unique_items,
+      retrievedCount: relevantItems.length,
+      totalInventoryValue: summaryStats.total_inventory_value,
+      items: relevantItems.map((i) => ({
+        name: i.name,
+        stock: i.stock_count,
+        price: i.price,
+        added_at: i.created_at,
+      })),
+    };
+    textResponse = textResponse
+      .replace(/```json/g, "")
+      .replace(/```/g, "")
+      .trim();
+
+    return JSON.parse(textResponse);
+  } catch (err) {
+    console.error("Error extracting item from image:", err);
+    return null;
+  }
+}
+
+async function generateEmbedding(text) {
+  try {
+    const response = await ai.models.embedContent({
+      model: "gemini-embedding-001",
+      contents: text,
+      config: {
+        outputDimensionality: 768,
+      },
+    });
+    return response.embeddings[0].values;
+  } catch (err) {
+    console.error("Error generating embedding:", err);
+    return null;
+  }
+}
+
+async function generateWithRetry(ai, params, maxRetries = 3) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await ai.models.generateContent(params);
+    } catch (err) {
+      const isTransient = err.status === 503 || err.status === 429;
+      if (!isTransient || attempt === maxRetries) {
+        throw err;
+      }
+      const delayMs = 1000 * Math.pow(2, attempt - 1);
+      console.warn(
+        `Gemini API busy (${err.status}). Retrying in ${delayMs}ms (attempt ${attempt}/${maxRetries})...`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+}
+
+async function askInventoryAssistant(userQuestion, allItems, categories) {
+  try {
+    // Format inventory items into text context for Gemini (including ID and timestamp)
+    const inventoryContext = allItems
+      .map(
+        (item) =>
+          `ID: ${item.id}, Name: ${item.name}, Category: ${item.category_name || "Uncategorized"}, Price: $${item.price}, Stock: ${item.stock_count}, Added At: ${item.created_at || "Unknown"}, Description: ${item.description || "None"}`,
+      )
+      .join("\n");
+
+    const categoryContext = categories.map((c) => c.name).join(", ");
+
+    const prompt = `You are an expert AI Inventory & Restaurant Manager Assistant. 
+You have access to the current database records below (ordered newest to oldest by ID and Added At timestamp). Answer the user's question clearly, professionally, and concisely based ONLY on this data. If you don't know or the item isn't listed, state that politely.
+
+Available Categories: ${categoryContext}
+
+Current Inventory Records:
+${inventoryContext}
+
+User Question: "${userQuestion}"`;
+
+    const response = await generateWithRetry(ai, {
+      model: "gemini-3.5-flash-lite",
+      contents: prompt,
+    });
+
+    return response.text.trim();
+  } catch (err) {
+    console.error("Error in AI chatbot assistant:", err);
+
+    ##
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+head -n 25 controllers/itemController.js
+// controllers/itemController.js
+const itemModel = require("../models/itemModel");
+const categoryModel = require("../models/categoryModel");
+const {
+  generateRestockAdvice,
+  askInventoryAssistant,
+  extractItemFromImage,
+  generateEmbedding,
+} = require("../services/geminiService");
+
+const { generateInventoryPDF } = require("../services/pdfService");
+
+async function getItemsList(req, res) {
+  try {
+    const searchTerm = req.query.search || "";
+    const selectedCategory = req.query.category || "";
+    const maxPrice = req.query.maxPrice || "";
+    const page = parseInt(req.query.page, 10) || 1;
+    const limit = 10;
+    const offset = (page - 1) * limit;
+
+    let items = [];
+    let totalItems = 0;
+    let totalPages = 1;
+
+    ###
+     const pool = require("../db"); // replace with exact path from models/itemModel.js
+bash: syntax error near unexpected token `('
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+head -n 20 models/itemModel.js
+// models/itemModel.js
+const pool = require("../db/pool");
+// const pgvector = require("pgvector");
+
+// models/itemModel.js
+async function getAllItems(searchTerm = "") {
+  let query = `
+    SELECT items.*, categories.name AS category_name 
+    FROM items 
+    LEFT JOIN categories ON items.category_id = categories.id
+  `;
+  let params = [];
+
+  if (searchTerm.trim() !== "") {
+    query += ` WHERE items.name ILIKE $1`;
+    params.push(`%${searchTerm}%`);
+  }
+
+  query += ` ORDER BY items.id DESC;`;
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ A^C
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+node -e '
+const fs = require("fs");
+const file = "controllers/itemController.js";
+let src = fs.readFileSync(file, "utf8");
+const poolImport = "const pool = require(\"../db\"); // TODO: match models/itemModel.js";
+if (!src.includes("pool")) {
+  src = src.replace(
+    "const { generateInventoryPDF } = require(\"../services/pdfService\");",
+    "const { generateInventoryPDF } = require(\"../services/pdfService\");\n" + poolImport
+'onsole.log("Updated controllers/itemController.js");nd);apshotData);;7\x27), \x27YYYY-MM-DD\x27) AS sale_day,
+Updated controllers/itemController.js
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+node -e '
+const fs = require("fs");
+const file = "controllers/itemController.js";
+let src = fs.readFileSync(file, "utf8");
+const poolImport = "const pool = require(\"../db/pool\");";
+if (!src.includes("../db/pool")) {
+  src = src.replace(
+    "const { generateInventoryPDF } = require(\"../services/pdfService\");",
+    "const { generateInventoryPDF } = require(\"../services/pdfService\");\n" + poolImport
+'onsole.log("Updated controllers/itemController.js");nd);apshotData);;7\x27), \x27YYYY-MM-DD\x27) AS sale_day,
+Updated controllers/itemController.js
+
+##
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker-compose logs --tail=60 app
+
+working without error
+
+##
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECTHAR(DATE(COALESCE(paid_at, created_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS sale_day,
+  TO_CHAR(DATE(COALESCE(paid_at, created_at) AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS sale_day,
+  COUNT(*)::int AS order_count,)::numeric(12,2) AS total_sales
+  COALESCE(SUM(total_amount), 0)::numeric(12,2) AS total_sales
+FROM public.ordersMPLETED' OR payment_status = 'PAID'
+WHERE status = 'COMPLETED' OR payment_status = 'PAID'
+GROUP BY 1ale_day DESC
+ORDER BY sale_day DESC
+LIMIT 5;
+"
+  sale_day  | order_count | total_sales 
+------------+-------------+-------------
+ 2026-12-02 |           1 |       60.90
+ 2026-12-01 |           1 |        9.45
+ 2026-11-30 |           1 |       84.00
+ 2026-11-28 |           5 |      184.60
+ 2026-11-27 |           3 |       52.00
+(5 rows)
+##
+ grep -rn "AT TIME ZONE" controllers/itemController.js
+372:          TO_CHAR(DATE(COALESCE(paid_at, created_at) AT TIME ZONE $1), 'YYYY-MM-DD') AS sale_day,
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$  grep -rn "AT TIME ZONE" controllers/itemController.js
+372:          TO_CHAR(DATE(COALESCE(paid_at, created_at) AT TIME ZONE $1), 'YYYY-MM-DD') AS sale_day,
+372:          TO_CHAR(DATE(COALESCE(paid_at, created_at) AT TIME ZONE $1), 'YYYY-MM-DD') AS sale_day,
+bash: syntax error near unexpected token `('
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+grep -n "Daily Completed/Paid Sales" services/geminiService.js
+251:Daily Completed/Paid Sales (Local Time):
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker-compose ps && \
+docker-compose logs --tail=20 app
+NAME                 IMAGE                    COMMAND                  SERVICE    CREATED             STATUS                  PORTS
+inventory_node_app   inventory-app-app        "docker-entrypoint.s…"   app        About an hour ago   Up About an hour        0.0.0.0:3000->3000/tcp, :::3000->3000/tcp
+inventory_postgres   pgvector/pgvector:pg15   "docker-entrypoint.s…"   postgres   6 days ago          Up 12 hours (healthy)   5432/tcp
+inventory_node_app  | Inventory app listening on http://localhost:3000
+inventory_node_app  | Webhook secret configured: true

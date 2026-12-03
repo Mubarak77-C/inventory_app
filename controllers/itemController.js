@@ -9,6 +9,7 @@ const {
 } = require("../services/geminiService");
 
 const { generateInventoryPDF } = require("../services/pdfService");
+const pool = require("../db/pool");
 
 async function getItemsList(req, res) {
   try {
@@ -351,66 +352,77 @@ async function renderChatbotPage(req, res) {
     res.status(500).send("Internal Server Error");
   }
 }
-
 async function handleChatQuery(req, res) {
-  try {
-    const { question } = req.body;
-    if (!question || !question.trim()) {
-      return res.redirect("/items/chatbot");
-    }
+try {
+const { question } = req.body;
+if (!question || !question.trim()) {
+  return res.redirect("/items/chatbot");
+}
 
-    const cleanQuestion = question.trim();
+const cleanQuestion = question.trim();
 
-    // 1. Embed the user's question & fetch categories + summary stats in parallel
-    const [questionEmbedding, categories, summaryStats] = await Promise.all([
-      generateEmbedding(cleanQuestion),
-      categoryModel.getAllCategories(),
-      itemModel.getInventorySummary(),
-    ]);
+const [questionEmbedding, categories, summaryStats, dailySalesRes] =
+  await Promise.all([
+    generateEmbedding(cleanQuestion),
+    categoryModel.getAllCategories(),
+    itemModel.getInventorySummary(),
+    pool.query(
+      `
+        SELECT
+          TO_CHAR(DATE(COALESCE(paid_at, created_at) AT TIME ZONE $1), 'YYYY-MM-DD') AS sale_day,
+          COUNT(*)::int AS order_count,
+          COALESCE(SUM(total_amount), 0)::numeric(12,2) AS total_sales
+        FROM public.orders
+        WHERE status = 'COMPLETED' OR payment_status = 'PAID'
+        GROUP BY 1
+        ORDER BY sale_day ASC
+      `,
+      [process.env.APP_TIMEZONE || "Asia/Kolkata"]
+    ),
+  ]);
 
-    // 2. Vector RAG Retrieval: fetch ONLY semantically relevant items via pgvector
-    let relevantItems = [];
-    if (questionEmbedding) {
-      relevantItems = await itemModel.ragSearchItems(
-        questionEmbedding,
-        cleanQuestion,
-        15,
-      );
-    }
+const dailySales = dailySalesRes.rows || [];
 
-    // Fallback: if question is broad (e.g., "give me an overview") and vector search
-    // returns 0 items above the 0.57 threshold, load top 10 items so Gemini has context
-    if (relevantItems.length === 0) {
-      relevantItems = await itemModel.getFilteredItems("", "", "", 10, 0);
-    }
+let relevantItems = [];
+if (questionEmbedding) {
+  relevantItems = await itemModel.ragSearchItems(
+    questionEmbedding,
+    cleanQuestion,
+    15,
+  );
+}
 
-    // 3. Ask Gemini with ONLY the retrieved relevant items (keeps Array format compatible!)
-    const answer = await askInventoryAssistant(
-      cleanQuestion,
-      relevantItems,
-      categories,
-    );
+if (relevantItems.length === 0) {
+  relevantItems = await itemModel.getFilteredItems("", "", "", 10, 0);
+}
 
-    // 4. Save to database with a snapshot matching your original schema + summary stats
-    const snapshotData = {
-      itemCount: summaryStats.total_unique_items,
-      retrievedCount: relevantItems.length,
-      totalInventoryValue: summaryStats.total_inventory_value,
-      items: relevantItems.map((i) => ({
-        name: i.name,
-        stock: i.stock_count,
-        price: i.price,
-        added_at: i.created_at,
-      })),
-    };
+const answer = await askInventoryAssistant(
+  cleanQuestion,
+  relevantItems,
+  categories,
+  dailySales,
+);
 
-    await itemModel.saveChatMessage(cleanQuestion, answer, snapshotData);
+const snapshotData = {
+  itemCount: summaryStats.total_unique_items,
+  retrievedCount: relevantItems.length,
+  totalInventoryValue: summaryStats.total_inventory_value,
+  dailySalesDays: dailySales.length,
+  items: relevantItems.map((i) => ({
+    name: i.name,
+    stock: i.stock_count,
+    price: i.price,
+    added_at: i.created_at,
+  })),
+};
 
-    res.redirect("/items/chatbot");
-  } catch (err) {
-    console.error("Error handling chat query:", err);
-    res.status(500).send("Internal Server Error");
-  }
+await itemModel.saveChatMessage(cleanQuestion, answer, snapshotData);
+
+res.redirect("/items/chatbot");
+} catch (err) {
+console.error("Error handling chat query:", err);
+res.status(500).send("Internal Server Error");
+}
 }
 
 async function clearChat(req, res) {

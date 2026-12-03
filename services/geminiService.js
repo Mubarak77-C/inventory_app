@@ -213,7 +213,12 @@ async function generateWithRetry(ai, params, maxRetries = 3) {
   }
 }
 
-async function askInventoryAssistant(userQuestion, allItems, categories) {
+async function askInventoryAssistant(
+  userQuestion,
+  allItems,
+  categories,
+  dailySales = [],
+) {
   try {
     // Format inventory items into text context for Gemini (including ID and timestamp)
     const inventoryContext = allItems
@@ -225,13 +230,26 @@ async function askInventoryAssistant(userQuestion, allItems, categories) {
 
     const categoryContext = categories.map((c) => c.name).join(", ");
 
+    const salesContext =
+      Array.isArray(dailySales) && dailySales.length > 0
+        ? dailySales
+            .map(
+              (row) =>
+                `- Date: ${row.sale_day} | Orders: ${row.order_count} | Total Sales: $${Number(row.total_sales).toFixed(2)}`,
+            )
+            .join("\n")
+        : "No completed or paid order records found.";
+
     const prompt = `You are an expert AI Inventory & Restaurant Manager Assistant. 
-You have access to the current database records below (ordered newest to oldest by ID and Added At timestamp). Answer the user's question clearly, professionally, and concisely based ONLY on this data. If you don't know or the item isn't listed, state that politely.
+You have access to the current database records below (ordered newest to oldest by ID and Added At timestamp, plus daily completed/paid sales totals). Answer the user's question clearly, professionally, and concisely based ONLY on this data. If you don't know or the item/record isn't listed, state that politely.
 
 Available Categories: ${categoryContext}
 
 Current Inventory Records:
 ${inventoryContext}
+
+Daily Completed/Paid Sales (Local Time):
+${salesContext}
 
 User Question: "${userQuestion}"`;
 
@@ -249,7 +267,6 @@ User Question: "${userQuestion}"`;
     return "Sorry, I am having trouble connecting to the inventory assistant right now.";
   }
 }
-
 module.exports = {
   generateItemDescription,
   suggestCategory,

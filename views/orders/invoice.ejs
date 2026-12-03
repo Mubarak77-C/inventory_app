@@ -366,6 +366,9 @@
     <section class="bottom-grid">
       <div class="payment-box">
         <div><strong>Order Status:</strong> <%= order.status %></div>
+        <% if (order.status === "CANCELLED" && order.cancel_reason) { %>
+          <div><strong>Reason:</strong> <%= order.cancel_reason %></div>
+        <% } %>
         <div>
           <strong>Payment Status:</strong>
           <%= order.payment_status || "UNPAID" %>

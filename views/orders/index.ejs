@@ -1044,11 +1044,23 @@ editForm.addEventListener("submit", async (e) => {
         const nextStatus = btn.dataset.nextStatus;
         feedback.innerHTML = "";
 
-        if (nextStatus === "CANCELLED" && !confirm(`Cancel Order #${orderId} and restock its items?`)) {
-          return;
-        }
-
         const payload = { status: nextStatus };
+
+        if (nextStatus === "CANCELLED") {
+          const rawReason = prompt(
+            `Cancel Order #${orderId} and restock its items?\nEnter cancellation reason:`,
+            "",
+          );
+          if (rawReason === null) {
+            return;
+          }
+          const cancelReason = rawReason.trim();
+          if (!cancelReason) {
+            feedback.innerHTML = `<div class="msg-err"><strong>Validation:</strong> Please enter a cancellation reason.</div>`;
+            return;
+          }
+          payload.reason = cancelReason;
+        }
 
         if (nextStatus === "COMPLETED") {
           const row = btn.closest("tr");

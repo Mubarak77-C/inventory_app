@@ -1,0 +1,1021 @@
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+grep -rn -i "cancel" routes/ controllers/ models/ views/orders/ && \
+ls -la views/orders/ && \
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "\d public.orders" -c "\d public.order_status_history"
+models/paymentModel.js:72:    if (order.status === "CANCELLED") {
+models/paymentModel.js:75:        "ORDER_CANCELLED",
+models/paymentModel.js:76:        "Cannot initiate a payment attempt for a CANCELLED order.",
+models/paymentModel.js:372:    if (rightOrder.status === "CANCELLED") {
+models/paymentModel.js:374:        "TARGET_ORDER_CANCELLED",
+models/paymentModel.js:375:        `Cannot apply payment to cancelled order #${parsedRightOrderId}.`,
+models/orderModel.js:10:  "CANCELLED",
+models/orderModel.js:16:  PENDING: new Set(["PREPARING", "CANCELLED", "COMPLETED"]),
+models/orderModel.js:17:  PREPARING: new Set(["READY", "CANCELLED", "COMPLETED"]),
+models/orderModel.js:18:  READY: new Set(["SERVED", "CANCELLED", "COMPLETED"]),
+models/orderModel.js:21:  CANCELLED: new Set([]),
+models/orderModel.js:557: * - Restocks items when moving to CANCELLED.
+models/orderModel.js:627:    // Lock the order row to serialize concurrent status/cancellation/payment requests
+models/orderModel.js:661:    if (normalizedStatus === "CANCELLED") {
+views/orders/index.ejs:19:    .btn-cancel { background: #fef2f2; color: #991b1b; border-color: #fca5a5; }
+views/orders/index.ejs:20:    .btn-cancel:hover:not(:disabled) { background: #fee2e2; }
+views/orders/index.ejs:30:    .badge-CANCELLED { background: #fee2e2; color: #991b1b; }
+views/orders/index.ejs:201:        <button type="button" id="cancel-edit-btn">Cancel Edit</button>
+views/orders/index.ejs:244:              const canCancel = st === "PENDING" || st === "PREPARING" || st === "READY";
+views/orders/index.ejs:323:                <% if (canCancel) { %>
+views/orders/index.ejs:326:                    class="btn-cancel status-btn"
+views/orders/index.ejs:328:                    data-next-status="CANCELLED"
+views/orders/index.ejs:330:                    Cancel &amp; Restock
+views/orders/index.ejs:334:                <% if (st !== "COMPLETED" && st !== "CANCELLED") { %>
+views/orders/index.ejs:411:          <button type="button" id="cancel-customer-modal">Cancel</button>
+views/orders/index.ejs:444:    const cancelEditBtn = document.getElementById("cancel-edit-btn");
+views/orders/index.ejs:502:    document.getElementById("cancel-customer-modal").addEventListener("click", closeCustomerModal);
+views/orders/index.ejs:976:    cancelEditBtn.addEventListener("click", () => {
+views/orders/index.ejs:1047:        if (nextStatus === "CANCELLED" && !confirm(`Cancel Order #${orderId} and restock its items?`)) {
+total 72
+drwxrwxr-x 2 ubuntu ubuntu  4096 Dec  1 17:29 .
+drwxrwxr-x 4 ubuntu ubuntu  4096 Nov 23 17:04 ..
+-rw-rw-r-- 1 ubuntu ubuntu 48144 Dec  2 23:17 index.ejs
+-rw-rw-r-- 1 ubuntu ubuntu 14547 Dec  1 20:06 invoice.ejs
+                                          Table "public.orders"
+      Column       |           Type           | Collation | Nullable |              Default               
+-------------------+--------------------------+-----------+----------+------------------------------------
+ id                | integer                  |           | not null | nextval('orders_id_seq'::regclass)
+ idempotency_key   | character varying(128)   |           | not null | 
+ status            | character varying(20)    |           | not null | 'PENDING'::character varying
+ total_amount      | numeric(12,2)            |           | not null | 
+ created_by        | integer                  |           |          | 
+ created_at        | timestamp with time zone |           | not null | now()
+ payment_method    | character varying(16)    |           |          | 
+ payment_status    | character varying(16)    |           | not null | 'UNPAID'::character varying
+ payment_reference | character varying(120)   |           |          | 
+ paid_at           | timestamp with time zone |           |          | 
+ customer_id       | integer                  |           |          | 
+ order_type        | character varying(20)    |           | not null | 'WALK_IN'::character varying
+ table_number      | character varying(30)    |           |          | 
+ order_channel     | character varying(40)    |           |          | 
+ discount_type     | character varying(20)    |           |          | 
+ discount_value    | numeric(12,2)            |           | not null | 0
+ discount_amount   | numeric(12,2)            |           | not null | 0
+ subtotal_amount   | numeric(12,2)            |           | not null | 0
+ gst_rate          | numeric(5,2)             |           | not null | 0
+ gst_amount        | numeric(12,2)            |           | not null | 0
+Indexes:
+    "orders_pkey" PRIMARY KEY, btree (id)
+    "idx_orders_created_by" btree (created_by)
+    "idx_orders_customer_id" btree (customer_id)
+    "idx_orders_order_type" btree (order_type)
+    "idx_orders_status" btree (status)
+    "orders_idempotency_key_key" UNIQUE CONSTRAINT, btree (idempotency_key)
+Check constraints:
+    "chk_orders_paid_consistency" CHECK (payment_status::text = 'UNPAID'::text AND paid_at IS NULL OR payment_status::text = 'PAID'::text AND payment_method IS NOT NULL AND paid_at IS NOT NULL)
+    "chk_orders_payment_method" CHECK (payment_method IS NULL OR (payment_method::text = ANY (ARRAY['CASH'::character varying, 'CARD'::character varying, 'UPI'::character varying]::text[])))
+    "chk_orders_payment_status" CHECK (payment_status::text = ANY (ARRAY['UNPAID'::character varying, 'PAID'::character varying]::text[]))
+    "orders_order_type_check" CHECK (order_type::text = ANY (ARRAY['WALK_IN'::character varying, 'TAKEAWAY'::character varying, 'ONLINE'::character varying]::text[]))
+    "orders_status_check" CHECK (status::text = ANY (ARRAY['PENDING'::character varying, 'PREPARING'::character varying, 'READY'::character varying, 'SERVED'::character varying, 'COMPLETED'::character varying, 'CANCELLED'::character varying]::text[]))
+    "orders_total_amount_check" CHECK (total_amount >= 0::numeric)
+Foreign-key constraints:
+    "orders_created_by_fkey" FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL
+    "orders_customer_id_fkey" FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE SET NULL
+Referenced by:
+    TABLE "order_items" CONSTRAINT "order_items_order_id_fkey" FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+    TABLE "order_status_history" CONSTRAINT "order_status_history_order_id_fkey" FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+    TABLE "payment_attempts" CONSTRAINT "payment_attempts_order_id_fkey" FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+
+                                       Table "public.order_status_history"
+   Column    |           Type           | Collation | Nullable |                     Default                      
+-------------+--------------------------+-----------+----------+--------------------------------------------------
+ id          | bigint                   |           | not null | nextval('order_status_history_id_seq'::regclass)
+ order_id    | bigint                   |           | not null | 
+ from_status | character varying(24)    |           |          | 
+ to_status   | character varying(24)    |           | not null | 
+ changed_by  | bigint                   |           |          | 
+ reason      | text                     |           |          | 
+ changed_at  | timestamp with time zone |           | not null | now()
+Indexes:
+    "order_status_history_pkey" PRIMARY KEY, btree (id)
+    "idx_order_status_history_order_id_changed_at" btree (order_id, changed_at, id)
+Check constraints:
+    "chk_order_status_history_from_status" CHECK (from_status IS NULL OR (from_status::text = ANY (ARRAY['PENDING'::character varying, 'PREPARING'::character varying, 'READY'::character varying, 'SERVED'::character varying, 'COMPLETED'::character varying, 'CANCELLED'::character varying]::text[])))
+    "chk_order_status_history_to_status" CHECK (to_status::text = ANY (ARRAY['PENDING'::character varying, 'PREPARING'::character varying, 'READY'::character varying, 'SERVED'::character varying, 'COMPLETED'::character varying, 'CANCELLED'::character varying]::text[]))
+Foreign-key constraints:
+    "order_status_history_changed_by_fkey" FOREIGN KEY (changed_by) REFERENCES users(id) ON DELETE SET NULL
+    "order_status_history_order_id_fkey" FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE
+
+You see the exact route/controller/model handling order cancellation, the invoice .ejs filename, and the current columns on public.orders and public.order_status_histor
+    ==
+    Add a cancellation reason column if orders does not already store it
+    docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+ALTER TABLE public.orders
+ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+"
+ALTER TABLE
+
+====
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+grep -rn -C 15 "order_status_history" controllers/ models/ && \
+grep -rn -C 15 "CANCELLED" views/orders/invoice.ejs
+models/orderModel.js-124-  if (!order) return null;
+models/orderModel.js-125-
+models/orderModel.js-126-  const itemsRes = await clientOrPool.query(
+models/orderModel.js-127-    `SELECT * FROM public.order_items WHERE order_id = $1 ORDER BY id ASC`,
+models/orderModel.js-128-    [order.id],
+models/orderModel.js-129-  );
+models/orderModel.js-130-
+models/orderModel.js-131-  return {
+models/orderModel.js-132-    order,
+models/orderModel.js-133-    items: itemsRes.rows,
+models/orderModel.js-134-  };
+models/orderModel.js-135-}
+models/orderModel.js-136-
+models/orderModel.js-137-/**
+models/orderModel.js-138- * Atomically creates an order, snapshots item name & price, deducts items.stock_count,
+models/orderModel.js:139: * and writes the initial PENDING entry to order_status_history.
+models/orderModel.js-140- */
+models/orderModel.js-141-
+models/orderModel.js-142-function normalizeItemName(rawName) {
+models/orderModel.js-143-  return String(rawName ?? "")
+models/orderModel.js-144-    .replace(/:+\s*$/, "")
+models/orderModel.js-145-    .replace(/\s+/g, " ")
+models/orderModel.js-146-    .trim();
+models/orderModel.js-147-}
+models/orderModel.js-148-
+models/orderModel.js-149-async function createOrder({
+models/orderModel.js-150-  idempotencyKey,
+models/orderModel.js-151-  items,
+models/orderModel.js-152-  createdBy = null,
+models/orderModel.js-153-  status = "PENDING",
+models/orderModel.js-154-  paymentMethod = null,
+--
+models/orderModel.js-400-        resolvedCustomerId,
+models/orderModel.js-401-        normalizedOrderType,
+models/orderModel.js-402-        cleanTableNumber,
+models/orderModel.js-403-        cleanOrderChannel,
+models/orderModel.js-404-        pricing.gstRate,
+models/orderModel.js-405-        pricing.gstAmount,
+models/orderModel.js-406-      ],
+models/orderModel.js-407-    );
+models/orderModel.js-408-    const createdOrder = orderInsertRes.rows[0];
+models/orderModel.js-409-
+models/orderModel.js-410-    const initialReason = isPaid
+models/orderModel.js-411-      ? `Quick paid via ${normalizedPaymentMethod}`
+models/orderModel.js-412-      : "Order punched";
+models/orderModel.js-413-
+models/orderModel.js-414-    await client.query(
+models/orderModel.js:415:      `INSERT INTO public.order_status_history
+models/orderModel.js-416-         (order_id, from_status, to_status, changed_by, reason)
+models/orderModel.js-417-       VALUES ($1, NULL, $2, $3, $4)`,
+models/orderModel.js-418-      [createdOrder.id, normalizedStatus, actorId, initialReason],
+models/orderModel.js-419-    );
+models/orderModel.js-420-
+models/orderModel.js-421-    const insertedItems = [];
+models/orderModel.js-422-    for (const snap of pricing.lines) {
+models/orderModel.js-423-      const itemInsertRes = await client.query(
+models/orderModel.js-424-        `INSERT INTO public.order_items
+models/orderModel.js-425-       (
+models/orderModel.js-426-         order_id,
+models/orderModel.js-427-         item_id,
+models/orderModel.js-428-         item_name,
+models/orderModel.js-429-         unit_price,
+models/orderModel.js-430-         quantity,
+--
+models/orderModel.js-544-     FROM public.orders o
+models/orderModel.js-545-     LEFT JOIN public.customers c ON c.id = o.customer_id
+models/orderModel.js-546-     LEFT JOIN public.order_items oi ON oi.order_id = o.id
+models/orderModel.js-547-     GROUP BY o.id, c.id
+models/orderModel.js-548-     ORDER BY o.created_at DESC, o.id DESC
+models/orderModel.js-549-     LIMIT $1`,
+models/orderModel.js-550-    [safeLimit],
+models/orderModel.js-551-  );
+models/orderModel.js-552-
+models/orderModel.js-553-  return rows;
+models/orderModel.js-554-}
+models/orderModel.js-555-/**
+models/orderModel.js-556- * Transitions an order's status inside a transaction.
+models/orderModel.js-557- * - Restocks items when moving to CANCELLED.
+models/orderModel.js-558- * - Requires and records payment_method (CASH, CARD, UPI) when moving to COMPLETED.
+models/orderModel.js:559: * - Appends an audit row to order_status_history.
+models/orderModel.js-560- */
+models/orderModel.js-561-async function transitionOrderStatus({
+models/orderModel.js-562-  orderId,
+models/orderModel.js-563-  nextStatus,
+models/orderModel.js-564-  changedBy = null,
+models/orderModel.js-565-  reason = null,
+models/orderModel.js-566-  paymentMethod = null,
+models/orderModel.js-567-  paymentReference = null,
+models/orderModel.js-568-}) {
+models/orderModel.js-569-  const numericOrderId = Number(orderId);
+models/orderModel.js-570-  if (!Number.isInteger(numericOrderId) || numericOrderId <= 0) {
+models/orderModel.js-571-    throw createDomainError(
+models/orderModel.js-572-      `Invalid orderId: ${orderId}. Must be a positive integer.`,
+models/orderModel.js-573-      "INVALID_ORDER_ID",
+models/orderModel.js-574-      400,
+--
+models/orderModel.js-706-      await client.query(
+models/orderModel.js-707-        `UPDATE public.orders
+models/orderModel.js-708-         SET status = $1
+models/orderModel.js-709-         WHERE id = $2`,
+models/orderModel.js-710-        [normalizedStatus, numericOrderId],
+models/orderModel.js-711-      );
+models/orderModel.js-712-    }
+models/orderModel.js-713-
+models/orderModel.js-714-    const historyReason =
+models/orderModel.js-715-      cleanReason ||
+models/orderModel.js-716-      (normalizedStatus === "COMPLETED"
+models/orderModel.js-717-        ? `Paid via ${normalizedPaymentMethod}`
+models/orderModel.js-718-        : null);
+models/orderModel.js-719-
+models/orderModel.js-720-    await client.query(
+models/orderModel.js:721:      `INSERT INTO public.order_status_history
+models/orderModel.js-722-         (order_id, from_status, to_status, changed_by, reason)
+models/orderModel.js-723-       VALUES ($1, $2, $3, $4, $5)`,
+models/orderModel.js-724-      [numericOrderId, currentStatus, normalizedStatus, actorId, historyReason],
+models/orderModel.js-725-    );
+models/orderModel.js-726-
+models/orderModel.js-727-    const updated = await getOrderWithItemsById(client, numericOrderId);
+models/orderModel.js-728-
+models/orderModel.js-729-    await client.query("COMMIT");
+models/orderModel.js-730-
+models/orderModel.js-731-    return {
+models/orderModel.js-732-      order: updated.order,
+models/orderModel.js-733-      items: updated.items,
+models/orderModel.js-734-      restoredItems,
+models/orderModel.js-735-    };
+models/orderModel.js-736-  } catch (err) {
+models/orderModel.js-737-    try {
+models/orderModel.js-738-      await client.query("ROLLBACK");
+models/orderModel.js-739-    } catch (rollbackErr) {
+models/orderModel.js-740-      console.error("Failed to rollback order status transition:", rollbackErr);
+models/orderModel.js-741-    }
+models/orderModel.js-742-    throw err;
+models/orderModel.js-743-  } finally {
+models/orderModel.js-744-    client.release();
+models/orderModel.js-745-  }
+models/orderModel.js-746-}
+models/orderModel.js-747-
+models/orderModel.js-748-const EDITABLE_STATUSES = new Set(["PENDING", "PREPARING", "READY", "SERVED"]);
+models/orderModel.js-749-
+models/orderModel.js-750-/**
+models/orderModel.js-751- * Atomically updates an active order's line items, adjusts items.stock_count by delta,
+models/orderModel.js:752: * recalculates orders.total_amount, and logs the edit in order_status_history.
+models/orderModel.js-753- */
+models/orderModel.js-754-async function editOrderItems({
+models/orderModel.js-755-  orderId,
+models/orderModel.js-756-  items,
+models/orderModel.js-757-  discountType,
+models/orderModel.js-758-  discountValue,
+models/orderModel.js-759-  changedBy = null,
+models/orderModel.js-760-  reason = null,
+models/orderModel.js-761-}) {
+models/orderModel.js-762-  const numericOrderId = Number(orderId);
+models/orderModel.js-763-  if (!Number.isInteger(numericOrderId) || numericOrderId <= 0) {
+models/orderModel.js-764-    throw createDomainError(
+models/orderModel.js-765-      `Invalid orderId: ${orderId}. Must be a positive integer.`,
+models/orderModel.js-766-      "INVALID_ORDER_ID",
+models/orderModel.js-767-      400,
+--
+models/orderModel.js-996-        pricing.discountType,
+models/orderModel.js-997-        pricing.discountValue,
+models/orderModel.js-998-        pricing.discountAmount,
+models/orderModel.js-999-        pricing.gstRate,
+models/orderModel.js-1000-        pricing.gstAmount,
+models/orderModel.js-1001-        pricing.totalAmount,
+models/orderModel.js-1002-        numericOrderId,
+models/orderModel.js-1003-      ],
+models/orderModel.js-1004-    );
+models/orderModel.js-1005-
+models/orderModel.js-1006-    // 5. Audit log entry inside the same transaction
+models/orderModel.js-1007-    const auditReason =
+models/orderModel.js-1008-      cleanReason || `Order edited: ${summaryParts.join(", ")}`;
+models/orderModel.js-1009-
+models/orderModel.js-1010-    await client.query(
+models/orderModel.js:1011:      `INSERT INTO public.order_status_history
+models/orderModel.js-1012-         (order_id, from_status, to_status, changed_by, reason)
+models/orderModel.js-1013-       VALUES ($1, $2, $3, $4, $5)`,
+models/orderModel.js-1014-      [
+models/orderModel.js-1015-        numericOrderId,
+models/orderModel.js-1016-        currentOrder.status,
+models/orderModel.js-1017-        currentOrder.status,
+models/orderModel.js-1018-        actorId,
+models/orderModel.js-1019-        auditReason.slice(0, 250),
+models/orderModel.js-1020-      ],
+models/orderModel.js-1021-    );
+models/orderModel.js-1022-
+models/orderModel.js-1023-    const updated = await getOrderWithItemsById(client, numericOrderId);
+models/orderModel.js-1024-    await client.query("COMMIT");
+models/orderModel.js-1025-
+models/orderModel.js-1026-    return {
+
+    You see how reason is currently accepted/saved during status changes and how views/orders/invoice.ejs checks or renders order status.
+    ###
+
+    docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+ALTER TABLE public.orders
+ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+"
+NOTICE:  column "cancel_reason" of relation "orders" already exists, skipping
+ALTER TABLE
+
+###
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+sed -n '660,726p' models/orderModel.js && \
+grep -rn -C 12 "transitionOrderStatus" controllers/ routes/ && \
+cat views/orders/invoice.ejs
+
+    if (normalizedStatus === "CANCELLED") {
+      const lineItemsRes = await client.query(
+        `SELECT item_id, quantity
+         FROM public.order_items
+         WHERE order_id = $1
+         ORDER BY item_id ASC`,
+        [numericOrderId],
+      );
+
+      for (const line of lineItemsRes.rows) {
+        const restockRes = await client.query(
+          `UPDATE public.items
+           SET stock_count = stock_count + $1
+           WHERE id = $2
+           RETURNING id, stock_count`,
+          [line.quantity, line.item_id],
+        );
+
+        if (restockRes.rowCount > 0) {
+          restoredItems.push({
+            itemId: restockRes.rows[0].id,
+            restockedQuantity: line.quantity,
+            newStockCount: restockRes.rows[0].stock_count,
+          });
+        }
+      }
+    }
+
+    if (normalizedStatus === "COMPLETED") {
+      await client.query(
+        `UPDATE public.orders
+         SET status = $1,
+             payment_method = $2,
+             payment_status = 'PAID',
+             payment_reference = $3,
+             paid_at = NOW()
+         WHERE id = $4`,
+        [
+          normalizedStatus,
+          normalizedPaymentMethod,
+          cleanPaymentReference,
+          numericOrderId,
+        ],
+      );
+    } else {
+      await client.query(
+        `UPDATE public.orders
+         SET status = $1
+         WHERE id = $2`,
+        [normalizedStatus, numericOrderId],
+      );
+    }
+
+    const historyReason =
+      cleanReason ||
+      (normalizedStatus === "COMPLETED"
+        ? `Paid via ${normalizedPaymentMethod}`
+        : null);
+
+    await client.query(
+      `INSERT INTO public.order_status_history
+         (order_id, from_status, to_status, changed_by, reason)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [numericOrderId, currentStatus, normalizedStatus, actorId, historyReason],
+    );
+
+controllers/orderController.js-1-// controllers/orderController.js
+controllers/orderController.js-2-
+controllers/orderController.js-3-const {
+controllers/orderController.js-4-  createOrder,
+controllers/orderController.js-5-  listOrders,
+controllers/orderController.js:6:  transitionOrderStatus,
+controllers/orderController.js-7-  editOrderItems,
+controllers/orderController.js-8-  getOrderInvoiceById,
+controllers/orderController.js-9-} = require("../models/orderModel");
+controllers/orderController.js-10-const {
+controllers/orderController.js-11-  initiateOrderPaymentAttempt,
+controllers/orderController.js-12-  reconcileMisappliedPayment,
+controllers/orderController.js-13-  ReconciliationError,
+controllers/orderController.js-14-} = require("../models/paymentModel");
+controllers/orderController.js-15-const { listCustomers } = require("../models/customerModel");
+controllers/orderController.js-16-const ALLOWED_ORDER_TYPES = new Set(["WALK_IN", "TAKEAWAY", "ONLINE"]);
+controllers/orderController.js-17-const ALLOWED_ORDER_CHANNELS = new Set(["ZOMATO", "SWIGGY", "DIRECT_WEB"]);
+controllers/orderController.js-18-
+--
+controllers/orderController.js-120-
+controllers/orderController.js-121-    return next(err);
+controllers/orderController.js-122-  }
+controllers/orderController.js-123-}
+controllers/orderController.js-124-async function updateOrderStatus(req, res, next) {
+controllers/orderController.js-125-  try {
+controllers/orderController.js-126-    const { id } = req.params;
+controllers/orderController.js-127-    const nextStatus = req.body?.status;
+controllers/orderController.js-128-    const reason = req.body?.reason;
+controllers/orderController.js-129-    const changedBy =
+controllers/orderController.js-130-      req.session?.userId ?? req.session?.user?.id ?? req.user?.id ?? null;
+controllers/orderController.js-131-
+controllers/orderController.js:132:    const result = await transitionOrderStatus({
+controllers/orderController.js-133-      orderId: id,
+controllers/orderController.js-134-      nextStatus,
+controllers/orderController.js-135-      changedBy,
+controllers/orderController.js-136-      reason: req.body?.reason,
+controllers/orderController.js-137-      paymentMethod: req.body?.paymentMethod ?? req.body?.payment_method,
+controllers/orderController.js-138-      paymentReference:
+controllers/orderController.js-139-        req.body?.paymentReference ?? req.body?.payment_reference,
+controllers/orderController.js-140-    });
+controllers/orderController.js-141-
+controllers/orderController.js-142-    return res.status(200).json({
+controllers/orderController.js-143-      order: result.order,
+controllers/orderController.js-144-      items: result.items,
+--
+controllers/orderController.js-358-    return res.render("orders/invoice", {
+controllers/orderController.js-359-      order: invoice,
+controllers/orderController.js-360-      items: invoice.items || [],
+controllers/orderController.js-361-      restaurant,
+controllers/orderController.js-362-    });
+controllers/orderController.js-363-  } catch (err) {
+controllers/orderController.js-364-    return next(err);
+controllers/orderController.js-365-  }
+controllers/orderController.js-366-}
+controllers/orderController.js-367-module.exports = {
+controllers/orderController.js-368-  punchOrder,
+controllers/orderController.js-369-  getOrders,
+controllers/orderController.js:370:  transitionOrderStatus,
+controllers/orderController.js-371-  updateOrderStatus,
+controllers/orderController.js-372-  editOrder,
+controllers/orderController.js-373-  createPaymentIntent,
+controllers/orderController.js-374-  postReconcilePayment,
+controllers/orderController.js-375-  getOrderInvoice,
+controllers/orderController.js-376-  normalizeOrderContext,
+controllers/orderController.js-377-  renderOrderInvoice,
+controllers/orderController.js-378-};
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tax Invoice #<%= order.id %> — <%= restaurant?.name || "Restaurant POS" %></title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #f3f4f6;
+      color: #111827;
+      margin: 0;
+      padding: 1.5rem 1rem;
+    }
+    .toolbar {
+      max-width: 780px;
+      margin: 0 auto 1rem auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.75rem;
+    }
+    .btn {
+      padding: 0.5rem 0.9rem;
+      border-radius: 6px;
+      border: 1px solid #9ca3af;
+      background: #fff;
+      color: #111827;
+      font-size: 0.9rem;
+      cursor: pointer;
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .btn-primary {
+      background: #111827;
+      color: #fff;
+      border-color: #111827;
+    }
+    .invoice-sheet {
+      max-width: 780px;
+      margin: 0 auto;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 1.75rem 2rem;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    }
+    .header-box {
+      text-align: center;
+      border-bottom: 2px solid #111827;
+      padding-bottom: 1rem;
+      margin-bottom: 1.15rem;
+    }
+    .logo-wrap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      background: #111827;
+      color: #fbbf24;
+      margin-bottom: 0.45rem;
+    }
+    .rest-name {
+      margin: 0;
+      font-size: 1.45rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+    .rest-meta {
+      margin: 0.25rem 0 0 0;
+      font-size: 0.88rem;
+      color: #4b5563;
+      line-height: 1.4;
+    }
+    .doc-badge {
+      display: inline-block;
+      margin-top: 0.55rem;
+      padding: 0.2rem 0.75rem;
+      border: 1px solid #111827;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-bottom: 1.2rem;
+      font-size: 0.88rem;
+    }
+    .meta-card {
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+      line-height: 1.5;
+    }
+    .meta-card h4 {
+      margin: 0 0 0.35rem 0;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #6b7280;
+    }
+    table.items-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin-bottom: 1.1rem;
+    }
+    table.items-table th {
+      background: #111827;
+      color: #fff;
+      padding: 0.55rem 0.6rem;
+      text-align: left;
+      font-weight: 600;
+    }
+    table.items-table td {
+      padding: 0.55rem 0.6rem;
+      border-bottom: 1px solid #e5e7eb;
+      vertical-align: top;
+    }
+    .num { text-align: right !important; white-space: nowrap; }
+    .center { text-align: center !important; }
+    .sub-note {
+      display: block;
+      font-size: 0.76rem;
+      color: #065f46;
+      margin-top: 0.15rem;
+    }
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 1.2rem;
+      align-items: start;
+      margin-top: 0.5rem;
+    }
+    .payment-box {
+      font-size: 0.85rem;
+      color: #374151;
+      background: #f9fafb;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+      line-height: 1.55;
+    }
+    table.totals-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    table.totals-table td {
+      padding: 0.38rem 0.5rem;
+      border-bottom: 1px dashed #d1d5db;
+    }
+    table.totals-table tr.grand-row td {
+      border-top: 2px solid #111827;
+      border-bottom: 2px solid #111827;
+      font-size: 1.05rem;
+      font-weight: 800;
+      padding: 0.55rem 0.5rem;
+      background: #f9fafb;
+    }
+    .footer-box {
+      margin-top: 1.6rem;
+      padding-top: 1rem;
+      border-top: 1px dashed #9ca3af;
+      text-align: center;
+    }
+    .thank-you {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: #111827;
+    }
+    .tiny-note {
+      margin: 0.3rem 0 0 0;
+      font-size: 0.76rem;
+      color: #6b7280;
+    }
+  @page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+@media print {
+  body { background: #fff; padding: 0; }
+  .toolbar { display: none !important; }
+  .invoice-sheet {
+    border: none;
+    box-shadow: none;
+    padding: 0.4rem;
+    max-width: 100%;
+  }
+}
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <a class="btn" href="/orders">&larr; Back to Orders POS</a>
+    <button type="button" class="btn btn-primary" onclick="window.print()">Print Invoice</button>
+  </div>
+
+  <%
+    const lines = items || [];
+    const grossSum = lines.reduce((sum, line) => {
+      return sum + Number(line.unit_price || 0) * Number(line.quantity || 0);
+    }, 0);
+    const totalDiscount = Number(order.discount_amount || 0);
+    const netSubtotal = Number(order.subtotal_amount || Math.max(0, grossSum - totalDiscount));
+    const gstAmount = Number(order.gst_amount || 0);
+    const gstRate = Number(order.gst_rate || 0);
+    const grandTotal = Number(order.total_amount || (netSubtotal + gstAmount));
+    const billedByLabel = order.billed_by_name
+      ? `${order.billed_by_name} (#${order.created_by})`
+      : (order.created_by ? `Staff #${order.created_by}` : "POS Counter");
+  %>
+  <%
+  const currency = (typeof restaurant !== "undefined" && restaurant && restaurant.currency)
+    || process.env.CURRENCY_SYMBOL
+    || "$";
+  const halfGstRate = (gstRate / 2).toFixed(2);
+  const halfGstAmt = (gstAmount / 2).toFixed(2);
+%>
+
+  <div class="invoice-sheet">
+    <!-- Custom Restaurant Header -->
+    <header class="header-box">
+      <div class="logo-wrap" aria-hidden="true">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
+          <path d="M7 2v20" />
+          <path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
+        </svg>
+      </div>
+      <%
+  const rest = typeof restaurant !== "undefined" && restaurant ? restaurant : {};
+  const restName = rest.name || "Spice & Brew Bistro";
+  const restAddress = rest.address || "123 MG Road, Camp, Pune, Maharashtra 411001";
+  const restPhone = rest.phone || "+91 98765 43210";
+  const restGstin = rest.gstin || "27AABCS1429B1Z5";
+%>
+<h1 class="rest-name"><%= restName %></h1>
+<p class="rest-meta">
+  <%= restAddress %><br />
+  Phone: <strong><%= restPhone %></strong>
+  <% if (restGstin) { %>
+    &nbsp;|&nbsp; GSTIN: <strong><%= restGstin %></strong>
+  <% } %>
+      </p>
+      <span class="doc-badge">Tax Invoice</span>
+    </header>
+
+    <!-- Invoice & Customer Details -->
+    <section class="meta-grid">
+      <div class="meta-card">
+        <h4>Order &amp; Billing Details</h4>
+        <div><strong>Invoice No.:</strong> #INV-<%= String(order.id).padStart(5, "0") %></div>
+        <div>
+          <strong>Date:</strong>
+          <%= new Date(order.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) %>
+        </div>
+        <div>
+          <strong>Order Type:</strong> <%= order.order_type || "WALK_IN" %>
+          <% if ((order.order_type || "WALK_IN") === "WALK_IN" && order.table_number) { %>
+            &nbsp;(Table: <strong><%= order.table_number %></strong>)
+          <% } else if (order.order_type === "ONLINE" && order.order_channel) { %>
+            &nbsp;(Platform: <strong><%= order.order_channel %></strong>)
+          <% } %>
+        </div>
+        <div><strong>Billed By:</strong> <%= billedByLabel %></div>
+      </div>
+
+      <div class="meta-card">
+        <h4>Customer Details</h4>
+        <% if (order.customer_name) { %>
+          <div><strong>Name:</strong> <%= order.customer_name %></div>
+          <% if (order.customer_phone) { %>
+            <div><strong>Phone:</strong> <%= order.customer_phone %></div>
+          <% } %>
+          <% if (order.customer_address_line1 || order.customer_address_line2) { %>
+            <div>
+              <strong>Address:</strong>
+              <%= [order.customer_address_line1, order.customer_address_line2].filter(Boolean).join(", ") %>
+            </div>
+          <% } %>
+          <% if (order.customer_extra_details) { %>
+            <div><strong>Notes:</strong> <%= order.customer_extra_details %></div>
+          <% } %>
+        <% } else { %>
+          <div><strong>Name:</strong> Walk-in Guest</div>
+          <div><strong>Contact:</strong> Counter Service</div>
+        <% } %>
+      </div>
+    </section>
+
+    <!-- Line Items Table -->
+    <table class="items-table">
+      <thead>
+        <tr>
+          <th style="width: 36px;">#</th>
+          <th>Item</th>
+          <th class="num">Unit Price</th>
+          <th class="center">Qty</th>
+          <th class="num">Discount</th>
+          <th class="num">Taxable</th>
+          <th class="num">GST</th>
+          <th class="num">Line Total</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% lines.forEach((line, index) => { %>
+          <%
+            const cleanItemName = String(line.item_name || "").replace(/:+\s*$/, "").trim();
+            const unitPrice = Number(line.unit_price || 0);
+            const qty = Number(line.quantity || 0);
+            const lineDisc = Number(line.discount_amount || 0);
+            const taxable = Number(line.taxable_amount ?? Math.max(0, unitPrice * qty - lineDisc));
+            const lineGstRate = Number(line.gst_rate || 0);
+            const lineGstAmt = Number(line.gst_amount || 0);
+            const lineTotal = Number(line.line_total || (taxable + lineGstAmt));
+            const weekendPct = Number(line.weekend_discount_pct || 0);
+            const isWeekendLine = Boolean(line.is_weekend_special) || weekendPct > 0;
+            const lineHalfRate = (lineGstRate / 2).toFixed(2);
+            const lineHalfAmt = (lineGstAmt / 2).toFixed(2);
+          %>
+         <tr>
+  <td><%= index + 1 %></td>
+  <td>
+    <strong><%= cleanItemName %></strong>
+    <% if (isWeekendLine && weekendPct > 0) { %>
+      <span class="sub-note">Weekend Special (<%= weekendPct %>% off)</span>
+    <% } %>
+    <% if (line.discount_type && Number(line.discount_value) > 0) { %>
+      <span class="sub-note">
+        Discount: <%= line.discount_type === "PERCENT" ? Number(line.discount_value) + "% off" : "$" + Number(line.discount_value).toFixed(2) + " off" %>
+      </span>
+    <% } %>
+  </td>
+  <td class="num">$<%= unitPrice.toFixed(2) %></td>
+  <td class="center"><%= qty %></td>
+  <td class="num"><%= lineDisc > 0 ? "-$" + lineDisc.toFixed(2) : "$0.00" %></td>
+  <td class="num">$<%= taxable.toFixed(2) %></td>
+  <td class="num">
+    $<%= lineGstAmt.toFixed(2) %>
+    <span class="sub-note" style="color:#6b7280;">(<%= lineGstRate.toFixed(1) %>%)</span>
+    <% if (lineGstAmt > 0) { %>
+      <span class="sub-note" style="color:#4b5563;">
+        CGST (<%= lineHalfRate %>%): $<%= lineHalfAmt %> · SGST (<%= lineHalfRate %>%): $<%= lineHalfAmt %>
+      </span>
+    <% } %>
+  </td>
+  <td class="num"><strong>$<%= lineTotal.toFixed(2) %></strong></td>
+</tr>
+        <% }) %>
+      </tbody>
+    </table>
+
+    <!-- Payment Info & Totals Breakdown -->
+    <section class="bottom-grid">
+      <div class="payment-box">
+        <div><strong>Order Status:</strong> <%= order.status %></div>
+        <div>
+          <strong>Payment Status:</strong>
+          <%= order.payment_status || "UNPAID" %>
+          <% if (order.payment_method) { %>
+            via <strong><%= order.payment_method %></strong>
+          <% } %>
+        </div>
+        <% if (order.payment_reference) { %>
+          <div><strong>Reference:</strong> <%= order.payment_reference %></div>
+        <% } %>
+        <% if (order.paid_at) { %>
+          <div>
+            <strong>Paid At:</strong>
+            <%= new Date(order.paid_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) %>
+          </div>
+        <% } %>
+      </div>
+
+      <table class="totals-table">
+        <tr>
+          <td>Gross Items Total</td>
+          <td class="num">$<%= grossSum.toFixed(2) %></td>
+        </tr>
+        <tr>
+          <td>
+            Total Discount
+            <% if (order.discount_type && Number(order.discount_value) > 0) { %>
+              (<%= order.discount_type === "PERCENT" ? Number(order.discount_value) + "%" : "$" + Number(order.discount_value).toFixed(2) %>)
+            <% } %>
+          </td>
+          <td class="num">-$<%= totalDiscount.toFixed(2) %></td>
+        </tr>
+        <tr>
+          <td>Net Taxable Subtotal</td>
+          <td class="num">$<%= netSubtotal.toFixed(2) %></td>
+        </tr>
+        <tr>
+  <td>GST Tax (<%= gstRate.toFixed(2) %>%)</td>
+  <td class="num"><%= currency %><%= gstAmount.toFixed(2) %></td>
+</tr>
+<% if (gstAmount > 0) { %>
+  <tr>
+    <td style="padding-left: 1.2rem; font-size: 0.82rem; color: #4b5563;">CGST (<%= halfGstRate %>%)</td>
+    <td class="num" style="font-size: 0.82rem; color: #4b5563;"><%= currency %><%= halfGstAmt %></td>
+  </tr>
+  <tr>
+    <td style="padding-left: 1.2rem; font-size: 0.82rem; color: #4b5563;">SGST (<%= halfGstRate %>%)</td>
+    <td class="num" style="font-size: 0.82rem; color: #4b5563;"><%= currency %><%= halfGstAmt %></td>
+  </tr>
+<% } %>
+        <tr class="grand-row">
+          <td>Grand Total</td>
+          <td class="num">$<%= grandTotal.toFixed(2) %></td>
+        </tr>
+      </table>
+    </section>
+
+    <!-- Custom Footer -->
+    <footer class="footer-box">
+      <div class="thank-you">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M8 14s1.5 2 4 2 4-2 4-2" />
+          <line x1="9" y1="9" x2="9.01" y2="9" />
+          <line x1="15" y1="9" x2="15.01" y2="9" />
+        </svg>
+        <span>Come Visit Again — Thank You!</span>
+      </div>
+      <p class="tiny-note">
+        This is a computer-generated POS tax invoice. Prices and GST calculated per line item.
+      </p>
+    </footer>
+  </div>
+</body>
+</html>
+
+##
+docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "db -c "
+ALTER TABLE public.orders
+ADD COLUMN IF NOT EXISTS cancel_reason TEXT;
+"
+NOTICE:  column "cancel_reason" of relation "orders" already exists, skipping
+ALTER TABLE
+
+###
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+sed -n '1040,1085p' views/orders/index.ejs && \
+grep -rn -A 35 "function getOrderInvoiceById" models/orderModel.js
+
+    document.querySelectorAll(".status-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const orderId = btn.dataset.orderId;
+        const nextStatus = btn.dataset.nextStatus;
+        feedback.innerHTML = "";
+
+        if (nextStatus === "CANCELLED" && !confirm(`Cancel Order #${orderId} and restock its items?`)) {
+          return;
+        }
+
+        const payload = { status: nextStatus };
+
+        if (nextStatus === "COMPLETED") {
+          const row = btn.closest("tr");
+          const customSelector = btn.dataset.paymentSelector;
+          const methodSelect = row
+            ? row.querySelector(customSelector || ".payment-method-select")
+            : null;
+          payload.paymentMethod = methodSelect ? methodSelect.value : "CASH";
+        }
+
+        btn.disabled = true;
+        try {
+          const res = await fetch(`/orders/${orderId}/status`, {
+            method: "PATCH",
+            headers: {
+              "Content-Type": "application/json",
+              "Accept": "application/json",
+            },
+            body: JSON.stringify(payload),
+          });
+
+          const data = await res.json();
+
+          if (!res.ok) {
+            feedback.innerHTML = `<div class="msg-err"><strong>${data.code || "Error"}:</strong> ${data.error || "Status update failed."}</div>`;
+            btn.disabled = false;
+            return;
+          }
+
+          const restockNote =
+            Array.isArray(data.restoredItems) && data.restoredItems.length > 0
+              ? ` (Restocked ${data.restoredItems.length} item line(s))`
+              : "";
+          const paidNote =
+1043:async function getOrderInvoiceById(orderId) {
+1044-  const parsedId = Number(orderId);
+1045-  if (!Number.isInteger(parsedId) || parsedId <= 0) {
+1046-    return null;
+1047-  }
+1048-
+1049-  const orderRes = await pool.query(
+1050-    `SELECT
+1051-       o.id,
+1052-       o.idempotency_key,
+1053-       o.status,
+1054-       o.subtotal_amount,
+1055-       o.discount_type,
+1056-       o.discount_value,
+1057-       o.discount_amount,
+1058-       o.gst_rate,
+1059-       o.gst_amount,
+1060-       o.total_amount,
+1061-       o.payment_method,
+1062-       o.payment_status,
+1063-       o.payment_reference,
+1064-       o.paid_at,
+1065-       o.created_by,
+1066-       u.username AS billed_by_name,
+1067-       o.created_at,
+1068-       o.order_type,
+1069-       o.table_number,
+1070-       o.order_channel,
+1071-       o.customer_id,
+1072-       c.name AS customer_name,
+1073-       c.phone AS customer_phone,
+1074-       c.email AS customer_email,
+1075-       c.address_line1 AS customer_address_line1,
+1076-       c.address_line2 AS customer_address_line2,
+1077-       c.extra_details AS customer_extra_details
+1078-     FROM public.orders o
+
+##
+ docker ps
+CONTAINER ID   IMAGE                    COMMAND                  CREATED      STATUS                  PORTS                                         NAMES
+0b7a03911ea3   inventory-app-app        "docker-entrypoint.s…"   6 days ago   Up 11 hours             0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp   inventory_node_app
+ae1af1fb2f89   pgvector/pgvector:pg15   "docker-entrypoint.s…"   6 days ago   Up 11 hours (healthy)   5432/tcp                     inventory_postgres
+
+
+##
+ docker exec -i inventory_postgres psql -U my_user -d inventory_db -c "
+SELECT
+  o.id,
+  o.status,
+  COALESCE(NULLIF(BTRIM(o.cancel_reason), ''), h.reason) AS cancel_reason,
+  o.total_amount,
+  COALESCE(h.changed_at, o.created_at) AS cancelled_at
+FROM public.orders o
+LEFT JOIN LATERAL (
+  SELECT reason, changed_at
+"IMIT 3; COALESCE(h.changed_at, o.created_at) DESC, o.id DESC
+ id |  status   |       cancel_reason       | total_amount |         cancelled_at          
+----+-----------+---------------------------+--------------+-------------------------------
+ 55 | CANCELLED | order cancelled by online |         2.10 | 2026-12-03 05:30:06.776239+00
+ 64 | CANCELLED | cancel order mistake pos  |         2.08 | 2026-12-03 05:29:00.23169+00
+ 41 | CANCELLED |                           |        45.00 | 2026-12-03 05:17:41.191688+00
+(3 rows)
+
+verified cancel with reason above

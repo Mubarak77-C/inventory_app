@@ -702,6 +702,14 @@ async function transitionOrderStatus({
           numericOrderId,
         ],
       );
+    } else if (normalizedStatus === "CANCELLED") {
+      await client.query(
+        `UPDATE public.orders
+         SET status = $1,
+             cancel_reason = $2
+         WHERE id = $3`,
+        [normalizedStatus, cleanReason, numericOrderId],
+      );
     } else {
       await client.query(
         `UPDATE public.orders
@@ -710,7 +718,6 @@ async function transitionOrderStatus({
         [normalizedStatus, numericOrderId],
       );
     }
-
     const historyReason =
       cleanReason ||
       (normalizedStatus === "COMPLETED"
@@ -1069,6 +1076,7 @@ async function getOrderInvoiceById(orderId) {
        o.table_number,
        o.order_channel,
        o.customer_id,
+       o.cancel_reason,
        c.name AS customer_name,
        c.phone AS customer_phone,
        c.email AS customer_email,

@@ -1,0 +1,139 @@
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\dt" -c "SELECT COUNT(*) AS orders_count FROM public.orders;" -c "SELECT COUNT(*) AS items_count FROM public.items;"'
+                 List of relations
+ Schema |          Name          | Type  |  Owner   
+--------+------------------------+-------+----------
+ public | categories             | table | postgres
+ public | chat_history           | table | postgres
+ public | customers              | table | my_user
+ public | items                  | table | postgres
+ public | order_items            | table | my_user
+ public | order_status_history   | table | my_user
+ public | orders                 | table | my_user
+ public | payment_attempts       | table | my_user
+ public | payment_webhook_events | table | my_user
+ public | session                | table | my_user
+ public | users                  | table | my_user
+(11 rows)
+
+ orders_count 
+--------------
+           66
+(1 row)
+
+ items_count 
+-------------
+          23
+(1 row)
+
+###
+before implementing we do manage with our laptop system specification which could not handle heavy ML data so we use lightweight yolo
+and clean cache for space
+$ free -h && swapon --show && df -h /
+               total        used        free      shared  buff/cache   available
+Mem:           7.6Gi       2.8Gi       1.4Gi       528Mi       3.4Gi       4.3Gi
+Swap:             0B          0B          0B
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sdb5        96G   21G   70G  23% /
+ubuntu@ubuntu-HP-Laptop:~$ sudo apt-get clean && \
+sudo apt-get autoremove -y && \
+pip cache purge 2>/dev/null || true && \
+npm cache clean --force 2>/dev/null || true && \
+rm -rf ~/.cache/thumbnails/* ~/.config/Code/Cache/* ~/.config/Code/CachedData/* ~/.config/Code/Code\ Cache/* /tmp/* /var/tmp/* 2>/dev/null || true && \
+docker builder prune -f && \
+docker image prune -f
+[sudo] password for ubuntu: 
+Reading package lists... Done
+Building dependency tree... Done
+Reading state information... Done
+0 upgraded, 0 newly installed, 0 to remove and 2 not upgraded.
+DEPRECATED: The legacy builder is deprecated and will be removed in a future release.
+            Install the buildx component to build images with BuildKit:
+            https://docs.docker.com/go/buildx/
+
+Deleted build cache objects:
+tnr61q1m6djntgo5urqmx8ebg
+swn8fufdn416ibsvbjfo2c6tt
+ujdr7vzbmuw1y2o8gddu2idso
+vgjpm9fuvknyy2m2ls8jcv933
+warro71a384wvwz9nppufkkdo
+jnu60e8gioa3z9dwox0b5muzm
+ajdx0capfccrg3zjqnv1zwvih
+tw4fjdbotuo021fwfpsqkrvoz
+jvsd50ntlc6h7lduukjzvfkd5
+s2yvysctx08slbdzmeg9bjtwp
+vfls9xyb1xznxxw4sx8meduwb
+l54hrlqrvwiun36wcwc48orne
+s03c6qj593ln9sx07vwxnt45d
+zi0orl9nkuw22b5wg86ek4fmr
+1gfdqoxj8fvr70qeip9ksio92
+l93rjwzqjjlg91ibkkcbruidu
+o9q7qzbgzg5ntirrty7u97dkb
+jqbxpuhftno9nm7utc7o7j290
+
+Total reclaimed space: 1.144GB
+Deleted Images:
+untagged: sha256:dd512c0758100e371fb988b9fa9444942f968a23da580b5160444b566274e46f
+deleted: sha256:dd512c0758100e371fb988b9fa9444942f968a23da580b5160444b566274e46f
+untagged: sha256:0089772d278fc60ad020f86c501769a05b84dcc7baedad1fc99a91d86e0bd428
+deleted: sha256:0089772d278fc60ad020f86c501769a05b84dcc7baedad1fc99a91d86e0bd428
+untagged: sha256:28b00d292c9ae194f47624045afda3b9ee6db6fd8b662f98014f9e8076a3024d
+deleted: sha256:28b00d292c9ae194f47624045afda3b9ee6db6fd8b662f98014f9e8076a3024d
+untagged: sha256:cb02aa236cf882e1987fda81822398e23c8a782a096af121237264b503b37a76
+deleted: sha256:cb02aa236cf882e1987fda81822398e23c8a782a096af121237264b503b37a76
+untagged: sha256:d940a58f793716744282edaeb14ef44ba252e745d96c999989fe0c2c48fdd28d
+deleted: sha256:d940a58f793716744282edaeb14ef44ba252e745d96c999989fe0c2c48fdd28d
+
+Total reclaimed space: 44.48kB
+ubuntu@ubuntu-HP-Laptop:~$ sudo fallocate -l 4G /swapfile && \
+sudo chmod 600 /swapfile && \
+sudo mkswap /swapfile && \
+sudo swapon /swapfile && \
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab && \
+free -h
+Setting up swapspace version 1, size = 4 GiB (4294963200 bytes)
+no label, UUID=d5366008-6186-4a4a-9525-ebbaf03eee07
+/swapfile none swap sw 0 0
+               total        used        free      shared  buff/cache   available
+Mem:           7.6Gi       2.9Gi       955Mi       573Mi       3.8Gi       4.3Gi
+Swap:          4.0Gi          0B       4.0Gi
+ubuntu@ubuntu-HP-Laptop:~$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker ps -a && \
+grep -rnE "DB_HOST|DB_PORT|DATABASE_URL|5432" .env db/ 2>/dev/null || true
+CONTAINER ID   IMAGE                    COMMAND                  CREATED       STATUS                     PORTS                                         NAMES
+1d2f2cee1442   inventory-app-app        "docker-entrypoint.s…"   4 hours ago   Up 2 hours                 0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp   inventory_node_app
+ae1af1fb2f89   pgvector/pgvector:pg15   "docker-entrypoint.s…"   6 days ago    Up 2 hours (healthy)       5432/tcp                                      inventory_postgres
+e8cf89314300   message-board            "docker-entrypoint.s…"   3 weeks ago   Exited (137) 3 weeks ago                                                 my-message-board
+.env:15:#DATABASE_URL=postgresql://my_user:root@postgres:5432/inventory_db
+.env:16:#above comment database url because using your real DB_PASSWORD and GEMINI_API_KEY, and removing or commenting out DATABASE_URL so docker-compose.yml controls it):
+.env:42:# grep -E "POSTGRES_|DATABASE_URL" .env 2>/dev/null || true
+.env:45:# #DATABASE_URL=postgresql://my_user:root@postgres:5432/inventory_db
+.env:46:# #above comment database url because using your real DB_PASSWORD and GEMINI_API_KEY, and removing or commenting out DATABASE_URL so docker-compose.yml controls it):
+db/pool.js:5:// Reads the DATABASE_URL from your environment (which Docker injects)
+db/pool.js:7:  connectionString: process.env.DATABASE_URL,
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+mkdir -p backups && \
+TS=$(date +"%Y%m%d_%H%M%S") && \
+docker exec -i inventory_postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists' > "backups/inventory_db_${TS}.sql" && \
+docker exec -i inventory_postgres sh -c 'pg_dumpall -U "$POSTGRES_USER"' > "backups/all_postgres_${TS}.sql" && \
+ls -lh backups/
+total 620K
+-rw-rw-r-- 1 ubuntu ubuntu 308K Dec  3 15:03 all_postgres_20261203_150352.sql
+-rw-rw-r-- 1 ubuntu ubuntu 310K Dec  3 15:03 inventory_db_20261203_150352.sql
+
+
+##
+ du -sh ~/.nvm ~/.config ~/.cache ~/.vscode ~/.npm 2>/dev/null && \
+rm -rf ~/.cache/thumbnails/* ~/.cache/pip/* ~/.cache/yarn/* 2>/dev/null || true
+242M	/home/ubuntu/.nvm
+565M	/home/ubuntu/.config
+47M	/home/ubuntu/.cache
+401M	/home/ubuntu/.vscode
+105M	/home/ubuntu/.npm
+
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+which node npm && node -v && npm -v
+/home/ubuntu/.nvm/versions/node/v24.20.0/bin/node
+/home/ubuntu/.nvm/versions/node/v24.20.0/bin/npm
+v24.20.0
+11.19.0

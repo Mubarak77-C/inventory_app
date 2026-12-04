@@ -15,3 +15,4 @@ gemini-codebase.xml
 .venv_cv/
 *.pt
 *.pt__pycache__/
+/temp

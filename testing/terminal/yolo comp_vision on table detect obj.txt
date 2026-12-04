@@ -635,4 +635,41 @@ Streaming from /tmp/test_floor.mp4 at ~2.5 FPS (imgsz=416)...
 [SENT] T5 -> 0 people (200)
 [SENT] T6 -> 0 people (200)
 
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+free -h && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT table_code, status, occupant_count, updated_at FROM public.floor_tables ORDER BY id;"'
+               total        used        free      shared  buff/cache   available
+Mem:           7.6Gi       2.8Gi       1.3Gi       589Mi       3.5Gi       4.2Gi
+Swap:          4.0Gi          0B       4.0Gi
+ table_code | status | occupant_count |          updated_at           
+------------+--------+----------------+-------------------------------
+ T1         | FREE   |              0 | 2026-12-04 16:13:36.777723+00
+ T2         | FREE   |              0 | 2026-12-04 16:13:36.82556+00
+ T3         | FREE   |              0 | 2026-12-04 16:13:36.844954+00
+ T4         | FREE   |              0 | 2026-12-04 16:13:36.861057+00
+ T5         | FREE   |              0 | 2026-12-04 16:13:36.880769+00
+ T6         | FREE   |              0 | 2026-12-04 16:13:36.898151+00
+ T7         | FREE   |              0 | 2026-12-03 18:40:52.787007+00
+ T8         | FREE   |              0 | 2026-12-03 18:40:52.787007+00
+(8 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ 
+
+after login 
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && free -h && docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT table_code, status, occupant_count, updated_at FROM public.floor_tables ORDER BY id;"'
+               total        used        free      shared  buff/cache   available
+Mem:           7.6Gi       3.0Gi       1.2Gi       571Mi       3.5Gi       4.1Gi
+Swap:          4.0Gi          0B       4.0Gi
+ table_code |     status     | occupant_count |          updated_at           
+------------+----------------+----------------+-------------------------------
+ T1         | OCCUPIED       |              2 | 2026-12-04 16:19:15.724827+00
+ T2         | NEEDS_CLEANING |              0 | 2026-12-04 16:19:23.453684+00
+ T3         | FREE           |              0 | 2026-12-04 16:13:36.844954+00
+ T4         | FREE           |              0 | 2026-12-04 16:13:36.861057+00
+ T5         | FREE           |              0 | 2026-12-04 16:13:36.880769+00
+ T6         | FREE           |              0 | 2026-12-04 16:13:36.898151+00
+ T7         | FREE           |              0 | 2026-12-03 18:40:52.787007+00
+ T8         | FREE           |              0 | 2026-12-03 18:40:52.787007+00
+(8 rows)
+
 ####

@@ -3,7 +3,6 @@ import os
 import time
 import cv2
 import requests
-
 from ultralytics import YOLO
 
 
@@ -11,21 +10,21 @@ def count_people_in_zone(boxes_xyxy, frame_w, frame_h, zone):
     zx1 = zone["x"] * frame_w
     zy1 = zone["y"] * frame_h
     zx2 = (zone["x"] + zone["w"]) * frame_w
-    yy2 = (zone["y"] + zone["h"]) * frame_h
+    zy2 = (zone["y"] + zone["h"]) * frame_h
 
     count = 0
     for box in boxes_xyxy:
         x1, y1, x2, y2 = box
         cx = (x1 + x2) / 2.0
         cy = (y1 + y2) / 2.0
-        if zxq1 <= cy <= zx2 and zy1 <= cy <= zy2:
+        if zx1 <= cx <= zx2 and zy1 <= cy <= zy2:
             count += 1
     return count
 
 
 def main():
     parser = argparse.ArgumentParser(description="Low-RAM YOLO Table Occupancy Worker")
-    parser.add_argument("--source", required=True, help="Video file, stream URL, or webcam index like 0")
+    parser.add_argument("--source", required=True, help="Video file path, stream URL, or webcam index like 0")
     parser.add_argument("--api-url", default="http://localhost:3000/api/cv/table-telemetry")
     parser.add_argument("--secret", default=os.getenv("CV_API_SECRET", ""))
     parser.add_argument("--model", default="yolov8n.pt")
@@ -33,12 +32,11 @@ def main():
     parser.add_argument("--imgsz", type=int, default=416)
     parser.add_argument("--conf", type=float, default=0.45)
     parser.add_argument("--debounce-sec", type=float, default=3.0)
-    parser.add_argument("--loop", action="stop_true", help="Loop video file")
-    azxs = parser.parse_args()
-    args = axzs
+    parser.add_argument("--loop", action="store_true", help="Loop video file continuously for testing")
+    args = parser.parse_args()
 
     if not args.secret:
-        raise SystemExit("Missing CV_API_SECRET.")
+        raise SystemExit("Missing CV_API_SECRET. Set in .env/environment or pass --secret.")
 
     src = int(args.source) if args.source.isdigit() else args.source
     model = YOLO(args.model)
@@ -71,26 +69,26 @@ def main():
             if not ok:
                 break
 
-            h, w = frame.shape[::-1]
-            h, w = frame.shape[0:2]
+            h, w = frame.shape[:2]
             results = model.predict(frame, classes=[0], conf=args.conf, imgsz=args.imgsz, verbose=False)
             boxes = []
             if results and results[0].boxes is not None and len(results[0].boxes.xyxy) > 0:
-                boxes = results[0].boxes.xyxy.cpp().numpy()
+                boxes = results[0].boxes.xyxy.cpu().numpy()
+
             now = time.monotonic()
             for tcode, zone in zones.items():
                 detected = count_people_in_zone(boxes, w, h, zone)
                 if pending_count[tcode] != detected:
                     pending_count[tcode] = detected
                     pending_since[tcode] = now
-                elif (now - pending_since[tcode]) >= args.debounce-sec and last_sent_count[tcode] != detected:
+                elif (now - pending_since[tcode]) >= args.debounce_sec and last_sent_count[tcode] != detected:
                     payload = {"tableCode": tcode, "occupantCount": int(detected)}
                     try:
-                        resp = requests.post(args.api-url, json=payload, headers=headers, timeout=5)
-                      if resp.ok:
-                           last_sent_count[tcode] = detected
-                            print(f"[SENT] {tcode} -> {detected} people {resp.status_code}")
-                      else:
+                        resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
+                        if resp.ok:
+                            last_sent_count[tcode] = detected
+                            print(f"[SENT] {tcode} -> {detected} people ({resp.status_code})")
+                        else:
                             print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")
                     except requests.RequestException as exc:
                         print(f"[NET_ERR] {tcode}: {exc}")

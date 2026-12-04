@@ -9,4 +9,6 @@ postgres_data
 testing
 repomix-output.*
 README.md
+repomix.config.json
 *.xml
+gemini-codebase.xml

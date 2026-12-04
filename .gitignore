@@ -7,3 +7,5 @@ repomix-output.*
 pgdata/
 postgres_data/
 backups/*.sql
+repomix.config.json
+gemini-codebase.xml

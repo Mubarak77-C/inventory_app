@@ -1114,3 +1114,94 @@ UPDATE 2
 UPDATE 3
 UPDATE 8
 ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$  
+"Testing video on yolo vision camera detecting person but issue detect person but not not match on table assign proper eg a couple seating on one table but it assigned to t4 and t6 one one person "
+
+## SO ANOTHER VIDEO TESTING 2ND VIDEO
+$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && .venv_cv/bin/python - << 'PY'import cv2
+from ultralytics import YOLO
+
+video_path = "temp/restaurant_wide.mp4"
+cap = cv2.VideoCapture(video_path)
+ok, frame = cap.read()
+cap.release()
+assert ok, f"Could not read {video_path}"
+
+h, w = frame.shape[:2]
+zones = {
+    "T1": {"x": 0.02, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T2": {"x": 0.35, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T3": {"x": 0.68, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T4": {"x": 0.02, "y": 0.52, "w": 0.30, "h": 0.42},
+    "T5": {"x": 0.35, "y": 0.52, "w": 0.30, "h": 0.42},
+    "T6": {"x": 0.68, "y": 0.52, "w": 0.30, "h": 0.42},
+PYint(f"Detected {len(res.boxes)} people on first frame; saved /tmp/zone_preview.jpg"), 0), 2)
+> ^C
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - << 'PY'
+import cv2
+from ultralytics import YOLO
+
+video_path = "temp/restaurant_wide.mp4"
+cap = cv2.VideoCapture(video_path)
+ok, frame = cap.read()
+cap.release()
+assert ok, f"Could not read {video_path}"
+
+h, w = frame.shape[:2]
+zones = {
+    "T1": {"x": 0.02, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T2": {"x": 0.35, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T3": {"x": 0.68, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T4": {"x": 0.02, "y": 0.52, "w": 0.30, "h": 0.42},
+PYint(f"Detected {len(res.boxes)} people on first frame; saved /tmp/zone_preview.jpg"), 0), 2)
+Detected 4 people on first frame; saved /tmp/zone_preview.jpg
+
+MAIN ISSUE ARE CAMERA ARE NOT ON TOP ,IT JUST CAMERA HOLDING BY PERSON ON GROUND LEVEL VIDEO SHOOTING SO NOT ACCURATELY COME RESULT I THINK
+xdg-open /tmp/zone_preview.jpg >/dev/null 2>&1 &
+[1] 45494
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py --source temp/restaurant_wide.mp4 --fps 2.5 --imgsz 416 --conf 0.45 --debounce-sec 2.0
+[1]+  Done                    xdg-open /tmp/zone_preview.jpg > /dev/null 2>&1
+Streaming from temp/restaurant_wide.mp4 at ~2.5 FPS (imgsz=416)...
+[SENT] T1 -> 0 people (200)
+[SENT] T2 -> 1 people (200)
+[SENT] T3 -> 0 people (200)
+[SENT] T4 -> 0 people (200)
+[SENT] T6 -> 0 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T6 -> 1 people (200)
+[SENT] T2 -> 2 people (200)
+[SENT] T2 -> 1 people (200)
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT table_code, status, occupant_count, seated_at, needs_cleaning_since FROM public.floor_tables ORDER BY id;" -c "SELECT count(*) AS open_sessions FROM public.table_occupancy_sessions WHERE ended_at IS NULL;"'
+ table_code |  status  | occupant_count |         seated_at          | needs_cleaning_since 
+------------+----------+----------------+----------------------------+----------------------
+ T1         | FREE     |              0 |                            | 
+ T2         | OCCUPIED |              1 | 2026-12-04 18:12:35.594+00 | 
+ T3         | FREE     |              0 |                            | 
+ T4         | FREE     |              0 |                            | 
+ T5         | FREE     |              0 |                            | 
+ T6         | OCCUPIED |              1 | 2026-12-04 18:12:40.654+00 | 
+ T7         | FREE     |              0 |                            | 
+ T8         | FREE     |              0 |                            | 
+(8 rows)
+
+ open_sessions 
+---------------
+             2
+(1 row)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py --source temp/restaurant_wide.mp4 --fps 2.5 --imgsz 416 --conf 0.50 --debounce-sec 2.0
+Streaming from temp/restaurant_wide.mp4 at ~2.5 FPS (imgsz=416)...
+[SENT] T1 -> 0 people (200)
+[SENT] T2 -> 1 people (200)
+[SENT] T3 -> 0 people (200)
+[SENT] T4 -> 0 people (200)
+[SENT] T6 -> 0 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T6 -> 1 people (200)

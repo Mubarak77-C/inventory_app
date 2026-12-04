@@ -962,3 +962,155 @@ docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_
 ----+----------+----------------+-------------+-------------------------------+-------------
  32 |       37 | NEEDS_CLEANING | f           | 2026-12-04 16:59:25.856224+00 | 
 (1 row)
+
+##  NOW I AM GOING TO TEST FROM CAMERA BY DOWNLOADED .mp4 VIDEO FROM PIXEL CLIP AND pexels.com/search/videos/restaurant%20people%20eating/
+for example ~/Downloads/restaurant.mp4), copy it to /tmp/restaurant_test.mp4 and render a single preview image /tmp/zone_preview.jpg showing where T1–T6 zones land on that video:
+
+1 downloaded mp4 
+PYint(f"Detected {len(res.boxes)} people on first frame; saved /tmp/zone_preview.jpg"), 0), 2)
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+AssertionError: Could not read /tmp/restaurant_test.mp4
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+xdg-open /tmp/zone_preview.jpg >/dev/null 2>&1 &
+.venv_cv/bin/python cv_worker.py --source /tmp/restaurant_test.mp4 --fps 2.5 --imgsz 416 --conf 0.45 --debounce-sec 2.0
+[1] 29822
+Unable to open video source: /tmp/restaurant_test.mp4
+[1]+  Exit 4                  cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && set -a && source .env && set +a && xdg-open /tmp/zone_preview.jpg > /dev/null 2>&1
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+find . -maxdepth 4 -iname "*.mp4" -exec ls -lh {} + && \
+file /tmp/restaurant_test.mp4 2>/dev/null || echo "/tmp/restaurant_test.mp4 missing"
+-rw-rw-r-- 1 ubuntu ubuntu 25M Dec  4 22:37 ./temp/restaurant_test.mp4
+/tmp/restaurant_test.mp4: cannot open `/tmp/restaurant_test.mp4' (No such file or directory)
+
+$$$$$
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - << 'PY'
+import cv2
+from ultralytics import YOLO
+
+video_path = "/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/restaurant_test.mp4"
+cap = cv2.VideoCapture(video_path)
+ok, frame = cap.read()
+cap.release()
+assert ok, f"Could not read {video_path}"
+
+h, w = frame.shape[:2]
+zones = {
+    "T1": {"x": 0.02, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T2": {"x": 0.35, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T3": {"x": 0.68, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T4": {"x": 0.02, "y": 0.52, "w": 0.30, "h": 0.42},
+    "T5": {"x": 0.35, "y": 0.52, "w": 0.30, "h": 0.42},
+    "T6": {"x": 0.68, "y": 0.52, "w": 0.30, "h": 0.42},
+}
+
+res = YOLO("yolov8n.pt").predict(frame, classes=[0], conf=0.45, imgsz=416, verbose=False)[0]
+for box in res.boxes.xyxy.cpu().numpy():
+    x1, y1, x2, y2 = map(int, box)
+    cv2.rectangle(frame, (x1, y1), (x2, y2), (0, 255, 0), 2)
+
+for code, z in zones.items():
+    zx1, zy1 = int(z["x"]*w), int(z["y"]*h)
+    zx2, zy2 = int((z["x"]+z["w"])*w), int((z["y"]+z["h"])*h)
+    cv2.rectangle(frame, (zx1, zy1), (zx2, zy2), (255, 165, 0), 2)
+    cv2.putText(frame, code, (zx1+6, zy1+24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 165, 0), 2)
+
+cv2.imwrite("/tmp/zone_preview.jpg", frame)
+print(f"Detected {len(res.boxes)} people on first frame; saved /tmp/zone_preview.jpg")
+PY
+path not found
+##
+fixing issue path verify video
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+ls -lh temp/restaurant_test.mp4
+-rw-rw-r-- 1 ubuntu ubuntu 25M Dec  4 22:37 temp/restaurant_test.mp4
+
+
+$$$
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - << 'PY'
+import cv2
+from ultralytics import YOLO
+
+video_path = "temp/restaurant_test.mp4"
+cap = cv2.VideoCapture(video_path)
+ok, frame = cap.read()
+cap.release()
+assert ok, f"Could not read {video_path}"
+
+h, w = frame.shape[:2]
+zones = {
+    "T1": {"x": 0.02, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T2": {"x": 0.35, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T3": {"x": 0.68, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T4": {"x": 0.02, "y": 0.52, "w": 0.30, "h": 0.42},
+PYint(f"Detected {len(res.boxes)} people on first frame; saved /tmp/zone_preview.jpg"), 0), 2)
+Detected 2 people on first frame; saved /tmp/zone_preview.jpg
+
+VERIFED IN VIDEO THERE IS TWO PERSON SITTED ON TABLE REST ARE Empty
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+xdg-open /tmp/zone_preview.jpg >/dev/null 2>&1 &
+.venv_cv/bin/python cv_worker.py --source temp/restaurant_test.mp4 --fps 2.5 --imgsz 416 --conf 0.45 --debounce-sec 2.0
+[1] 33453
+Streaming from temp/restaurant_test.mp4 at ~2.5 FPS (imgsz=416)...
+[SENT] T1 -> 0 people (200)
+[SENT] T2 -> 0 people (200)
+[SENT] T3 -> 0 people (200)
+[SENT] T4 -> 0 people (200)
+[SENT] T5 -> 1 people (200)
+[SENT] T6 -> 1 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T4 -> 1 people (200)
+[1]+  Done                    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && set -a && source .env && set +a && xdg-open /tmp/zone_preview.jpg > /dev/null 2>&1
+
+##
+xdg-open /tmp/zone_preview.jpg >/dev/null 2>&1 &
+[1] 37243
+Verification: The preview image opens and shows green boxes on the 2 detected people and orange boxes for T1–T6
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py --source temp/restaurant_test.mp4 --fps 2.5 --imgsz 416 --conf 0.50 --debounce-sec 3.0
+[1]+  Done                    xdg-open /tmp/zone_preview.jpg > /dev/null 2>&1
+Streaming from temp/restaurant_test.mp4 at ~2.5 FPS (imgsz=416)...
+[SENT] T1 -> 0 people (200)
+[SENT] T2 -> 0 people (200)
+[SENT] T3 -> 0 people (200)
+[SENT] T4 -> 0 people (200)
+[SENT] T5 -> 1 people (200)
+[SENT] T6 -> 1 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T4 -> 1 people (200)
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - << 'PY'
+import cv2
+from ultralytics import YOLO
+
+cap = cv2.VideoCapture("temp/restaurant_test.mp4")
+ok, frame = cap.read()
+cap.release()
+assert ok, "Could not read temp/restaurant_test.mp4"
+
+h, w = frame.shape[:2]
+res = YOLO("yolov8n.pt").predict(frame, classes=[0], conf=0.50, imgsz=416, verbose=False)[0]
+for i, box in enumerate(res.boxes.xyxy.cpu().numpy(), 1):
+    x1, y1, x2, y2 = box
+    cx, cy = ((x1 + x2) / 2) / w, ((y1 + y2) / 2) / h
+    print(f"Person {i}: center=({cx:.2f}, {cy:.2f}) box=({x1/w:.2f}, {y1/h:.2f}) -> ({x2/w:.2f}, {y2/h:.2f})")
+PY
+Person 1: center=(0.87, 0.59) box=(0.74, 0.19) -> (1.00, 1.00)
+Person 2: center=(0.37, 0.59) box=(0.19, 0.19) -> (0.55, 0.99)
+
+## RESET ALL TABLE FREE IT FROM VIDEO
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE public.table_occupancy_sessionsSET ended_at = now(), duration_seconds = GREATEST(1, EXTRACT(EPOCH FROM (now() - started_at))::int) WHERE ended_at IS NULL;" -c "UPDATE public.table_alerts SET is_resolved = true, resolved_at = now() WHERE is_resolved = false;" -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, seated_at = NULL, needs_cleaning_since = NULL, waiter_acknowledged_at = NULL;"'
+UPDATE 2
+UPDATE 3
+UPDATE 8
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$  

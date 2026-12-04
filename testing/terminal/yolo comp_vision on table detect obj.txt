@@ -672,4 +672,293 @@ Swap:          4.0Gi          0B       4.0Gi
  T8         | FREE           |              0 | 2026-12-03 18:40:52.787007+00
 (8 rows)
 
+Why occupant_count stayed 0: yolov8n.pt only detects real people (class 0), not text frames. To simulate or test real detections, run cv_worker.py against a video with people, an RTSP/HTTP camera stream, or a webcam (--source 0).
+
+How a table becomes seated: When occupantCount goes from 0 to >= 1 for a table zone and stays steady for --debounce-sec, /api/cv/table-telemetry updates occupant_count and transitions the table to seated/occupied (depending on your tableModel.js rules).
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py --source /path/to/people_video.mp4 --fps 2.5 --imgsz 416 --conf 0.45 --debounce-sec 2.0
+Unable to open video source: /path/to/people_video.mp4
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_code, status, occupant_count, seated_at, updated_at FROM public.floor_tables ORDER BY id;"'
+ id | table_code |     status     | occupant_count |         seated_at          |          updated_at           
+----+------------+----------------+----------------+----------------------------+-------------------------------
+ 37 | T1         | OCCUPIED       |              2 | 2026-12-04 16:19:15.725+00 | 2026-12-04 16:19:15.724827+00
+ 38 | T2         | NEEDS_CLEANING |              0 |                            | 2026-12-04 16:19:23.453684+00
+ 39 | T3         | OCCUPIED       |             10 | 2026-12-04 16:23:10.08+00  | 2026-12-04 16:23:10.078742+00
+ 40 | T4         | FREE           |              0 |                            | 2026-12-04 16:13:36.861057+00
+ 41 | T5         | FREE           |              0 |                            | 2026-12-04 16:13:36.880769+00
+ 42 | T6         | FREE           |              0 |                            | 2026-12-04 16:13:36.898151+00
+ 43 | T7         | FREE           |              0 |                            | 2026-12-03 18:40:52.787007+00
+ 44 | T8         | FREE           |              0 |                            | 2026-12-03 18:40:52.787007+00
+(8 rows)
+
 ####
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py --source 0 --fps 2.5 --imgsz 416 --conf 0.45 --debounce-sec 2.0
+Streaming from 0 at ~2.5 FPS (imgsz=416)...
+[SENT] T1 -> 0 people (200)
+[SENT] T2 -> 0 people (200)
+[SENT] T3 -> 0 people (200)
+[SENT] T4 -> 0 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T6 -> 0 people (200)
+^CTraceback (most recent call last):
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/cv_worker.py", line 107, in <module>
+    main()
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/cv_worker.py", line 98, in main
+    time.sleep(sleep_for)
+KeyboardInterrupt
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T4","occupantCount":4}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T4","occupantCount":0}' && echo ""
+{"ok":true,"table":{"id":40,"table_code":"T4","display_name":"Table 4","grid_row":1,"grid_col":4,"layout_rows":3,"layout_cols":4,"capacity":8,"status":"OCCUPIED","occupant_count":4,"seated_at":"2026-12-04T16:38:05.522Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.333,"w":0.25,"x":0.637,"y":0},"updated_at":"2026-12-04T16:38:28.650Z"}}
+{"ok":true,"table":{"id":40,"table_code":"T4","display_name":"Table 4","grid_row":1,"grid_col":4,"layout_rows":3,"layout_cols":4,"capacity":8,"status":"NEEDS_CLEANING","occupant_count":0,"seated_at":"2026-12-04T16:38:05.522Z","waiter_acknowledged_at":null,"needs_cleaning_since":"2026-12-04T16:38:28.699Z","camera_source":"virtual-cam-1","camera_zone":{"h":0.333,"w":0.25,"x":0.637,"y":0},"updated_at":"2026-12-04T16:38:28.698Z"}}
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT table_code, status, occupant_count, seated_at, updated_at FROM public.floor_tables ORDER BY id;"'
+ table_code |     status     | occupant_count |         seated_at          |          updated_at           
+------------+----------------+----------------+----------------------------+-------------------------------
+ T1         | NEEDS_CLEANING |              0 | 2026-12-04 16:19:15.725+00 | 2026-12-04 16:34:46.457057+00
+ T2         | NEEDS_CLEANING |              0 |                            | 2026-12-04 16:34:46.576589+00
+ T3         | NEEDS_CLEANING |              0 | 2026-12-04 16:23:10.08+00  | 2026-12-04 16:34:46.587249+00
+ T4         | NEEDS_CLEANING |              0 | 2026-12-04 16:38:05.522+00 | 2026-12-04 16:38:28.698095+00
+ T5         | NEEDS_CLEANING |              0 |                            | 2026-12-04 16:38:08.363416+00
+ T6         | FREE           |              0 |                            | 2026-12-04 16:34:46.623495+00
+ T7         | FREE           |              0 |                            | 2026-12-03 18:40:52.787007+00
+ T8         | FREE           |              0 |                            | 2026-12-03 18:40:52.787007+00
+(8 rows)
+
+video camera vision can't detect because there is not mp4 or live stream or camera on so obviously 0 person in all table from T1 to T6
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py --source /tmp/test_floor.mp4 --fps 2.5 --imgsz 416 --conf 0.45 --debounce-sec 2.0
+Streaming from /tmp/test_floor.mp4 at ~2.5 FPS (imgsz=416)...
+[SENT] T1 -> 0 people (200)
+[SENT] T2 -> 0 people (200)
+[SENT] T3 -> 0 people (200)
+[SENT] T4 -> 0 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T6 -> 0 people (200)
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT table_code, capacity, status, occupant_count, needs_cleaning_since, waiter_acknowledged_at FROM public.floor_tables ORDER BY id;"'
+ table_code | capacity |     status     | occupant_count |    needs_cleaning_since    |    waiter_acknowledged_at     
+------------+----------+----------------+----------------+----------------------------+-------------------------------
+ T1         |        8 | NEEDS_CLEANING |              0 | 2026-12-04 16:34:46.457+00 | 2026-12-04 16:32:32.97447+00
+ T2         |        8 | NEEDS_CLEANING |              0 | 2026-12-04 16:44:24.103+00 | 2026-12-04 16:43:49.659119+00
+ T3         |        8 | NEEDS_CLEANING |              0 | 2026-12-04 16:44:24.113+00 | 
+ T4         |        8 | FREE           |              0 |                            | 
+ T5         |        8 | FREE           |              0 |                            | 
+ T6         |        8 | NEEDS_CLEANING |              0 | 2026-12-04 16:44:24.149+00 | 2026-12-04 16:42:40.981462+00
+ T7         |        8 | OCCUPIED       |              2 |                            | 2026-12-04 16:42:24.73171+00
+ T8         |        8 | OCCUPIED       |              2 |                            | 
+(8 rows)
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T5","occupantCount":10}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T5","occupantCount":0}' && echo ""
+{"ok":true,"table":{"id":41,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":1,"layout_rows":3,"layout_cols":4,"capacity":8,"status":"OCCUPIED","occupant_count":10,"seated_at":"2026-12-04T16:48:45.120Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.333,"w":0.25,"x":0,"y":0.283},"updated_at":"2026-12-04T16:48:45.119Z"}}
+{"ok":true,"table":{"id":41,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":1,"layout_rows":3,"layout_cols":4,"capacity":8,"status":"NEEDS_CLEANING","occupant_count":0,"seated_at":"2026-12-04T16:48:45.120Z","waiter_acknowledged_at":null,"needs_cleaning_since":"2026-12-04T16:48:45.154Z","camera_source":"virtual-cam-1","camera_zone":{"h":0.333,"w":0.25,"x":0,"y":0.283},"updated_at":"2026-12-04T16:48:45.153Z"}}
+
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_code, alert_type, resolved_at, created_at FROM public.table_alerts ORDER BY id DESC LIMIT 15;"'
+ERROR:  column "table_code" does not exist
+LINE 1: SELECT id, table_code, alert_type, resolved_at, created_at F...
+                   ^
+HINT:  Perhaps you meant to reference the column "table_alerts.table_id".
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\d public.table_alerts" -c "SELECT a.id, t.table_code, a.table_id, a.alert_type, a.resolved_at, a.created_at FROM public.table_alerts a LEFT JOIN public.floor_tables t ON t.id = a.table_id ORDER BY a.id DESC LIMIT 15;"'
+                                       Table "public.table_alerts"
+   Column    |           Type           | Collation | Nullable |                 Default                  
+-------------+--------------------------+-----------+----------+------------------------------------------
+ id          | integer                  |           | not null | nextval('table_alerts_id_seq'::regclass)
+ table_id    | integer                  |           | not null | 
+ alert_type  | character varying(32)    |           | not null | 
+ message     | text                     |           | not null | 
+ is_resolved | boolean                  |           | not null | false
+ created_at  | timestamp with time zone |           | not null | now()
+ resolved_at | timestamp with time zone |           |          | 
+Indexes:
+    "table_alerts_pkey" PRIMARY KEY, btree (id)
+    "idx_table_alerts_active" btree (is_resolved, created_at DESC)
+Check constraints:
+    "table_alerts_alert_type_check" CHECK (alert_type::text = ANY (ARRAY['UNSERVED_5MIN'::character varying, 'NEEDS_CLEANING'::character varying]::text[]))
+Foreign-key constraints:
+    "table_alerts_table_id_fkey" FOREIGN KEY (table_id) REFERENCES floor_tables(id) ON DELETE CASCADE
+
+ id | table_code | table_id |   alert_type   |          resolved_at          |          created_at           
+----+------------+----------+----------------+-------------------------------+-------------------------------
+ 30 | T5         |       41 | NEEDS_CLEANING |                               | 2026-12-04 16:48:45.153349+00
+ 29 | T8         |       44 | UNSERVED_5MIN  |                               | 2026-12-04 16:47:33.406116+00
+ 28 | T6         |       42 | NEEDS_CLEANING |                               | 2026-12-04 16:44:24.148265+00
+ 27 | T3         |       39 | NEEDS_CLEANING |                               | 2026-12-04 16:44:24.11303+00
+ 26 | T2         |       38 | NEEDS_CLEANING |                               | 2026-12-04 16:44:24.102354+00
+ 25 | T4         |       40 | NEEDS_CLEANING | 2026-12-04 16:41:58.98253+00  | 2026-12-04 16:38:28.698095+00
+ 24 | T5         |       41 | NEEDS_CLEANING | 2026-12-04 16:42:20.178661+00 | 2026-12-04 16:38:08.363416+00
+ 23 | T3         |       39 | NEEDS_CLEANING | 2026-12-04 16:42:47.049854+00 | 2026-12-04 16:34:46.587249+00
+ 22 | T1         |       37 | NEEDS_CLEANING |                               | 2026-12-04 16:34:46.457057+00
+ 21 | T3         |       39 | UNSERVED_5MIN  | 2026-12-04 16:42:09.485292+00 | 2026-12-04 16:28:15.841257+00
+ 20 | T1         |       37 | UNSERVED_5MIN  | 2026-12-04 16:32:32.97447+00  | 2026-12-04 16:24:25.635249+00
+ 19 | T2         |       38 | NEEDS_CLEANING | 2026-12-04 16:43:45.058018+00 | 2026-12-04 16:19:23.453684+00
+ 18 | T2         |       38 | NEEDS_CLEANING | 2026-12-03 18:46:42.410849+00 | 2026-12-03 18:42:03.042716+00
+(13 rows)
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT * FROM public.table_occupancy_sessions WHERE table_id = 41 ORDER BY id DESC LIMIT 10;"'
+ id | table_id |        started_at         |           ended_at            | duration_seconds | peak_guests | waiter_served_at | cleaned_at 
+----+----------+---------------------------+-------------------------------+------------------+-------------+------------------+------------
+ 26 |       41 | 2026-12-04 16:48:45.12+00 | 2026-12-04 16:48:45.153349+00 |                1 |          10 |                  | 
+(1 row) 
+
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT a.id, t.table_code, a.alert_type, a.is_resolved, a.created_at, a.message FROM public.table_alerts a JOIN public.floor_tables t ON t.id = a.table_id WHERE a.is_resolved = false ORDER BY a.id DESC;" -c "SELECT s.id, t.table_code, s.started_at, s.ended_at, s.peak_guests FROM public.table_occupancy_sessions s JOIN public.floor_tables t ON t.id = s.table_id WHERE s.ended_at IS NULL ORDER BY s.id DESC;"'
+ id | table_code |   alert_type   | is_resolved |          created_at           |                          message                          
+----+------------+----------------+-------------+-------------------------------+-----------------------------------------------------------
+ 30 | T5         | NEEDS_CLEANING | f           | 2026-12-04 16:48:45.153349+00 | T5 is empty and needs cleaning before next guests.
+ 29 | T8         | UNSERVED_5MIN  | f           | 2026-12-04 16:47:33.406116+00 | T8 has been seated for 5+ minutes without waiter service.
+ 28 | T6         | NEEDS_CLEANING | f           | 2026-12-04 16:44:24.148265+00 | T6 is empty and needs cleaning before next guests.
+ 27 | T3         | NEEDS_CLEANING | f           | 2026-12-04 16:44:24.11303+00  | T3 is empty and needs cleaning before next guests.
+ 26 | T2         | NEEDS_CLEANING | f           | 2026-12-04 16:44:24.102354+00 | T2 is empty and needs cleaning before next guests.
+ 22 | T1         | NEEDS_CLEANING | f           | 2026-12-04 16:34:46.457057+00 | T1 is empty and needs cleaning before next guests.
+(6 rows)
+
+ id | table_code |         started_at         | ended_at | peak_guests 
+----+------------+----------------------------+----------+-------------
+ 22 | T8         | 2026-12-04 16:42:30.433+00 |          |           2
+ 21 | T7         | 2026-12-04 16:39:57.44+00  |          |           2
+(2 rows)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM public.table_occupancy_sessions WHERE id = 26 AND table_id = 41;" -c "DELETE FROM public.table_alerts WHERE id = 30 AND table_id = 41;"'
+DELETE 1
+DELETE 1
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_code, status, occupant_count, seated_at, needs_cleaning_since, updated_at FROM public.floor_tables ORDER BY id;"'
+ id | table_code |     status     | occupant_count |         seated_at          |    needs_cleaning_since    |          updated_at           
+----+------------+----------------+----------------+----------------------------+----------------------------+-------------------------------
+ 37 | T1         | NEEDS_CLEANING |              0 | 2026-12-04 16:19:15.725+00 | 2026-12-04 16:34:46.457+00 | 2026-12-04 16:44:23.986845+00
+ 38 | T2         | NEEDS_CLEANING |              0 | 2026-12-04 16:43:45.06+00  | 2026-12-04 16:44:24.103+00 | 2026-12-04 16:44:24.102354+00
+ 39 | T3         | FREE           |              0 |                            |                            | 2026-12-04 16:54:04.068784+00
+ 40 | T4         | FREE           |              0 |                            |                            | 2026-12-04 16:44:24.125778+00
+ 41 | T5         | OCCUPIED       |             10 | 2026-12-04 16:54:54.771+00 |                            | 2026-12-04 16:54:54.770624+00
+ 42 | T6         | OCCUPIED       |              2 | 2026-12-04 16:54:32.722+00 |                            | 2026-12-04 16:54:32.720202+00
+ 43 | T7         | OCCUPIED       |              2 | 2026-12-04 16:39:57.44+00  |                            | 2026-12-04 16:42:24.73171+00
+ 44 | T8         | OCCUPIED       |              2 | 2026-12-04 16:42:30.433+00 |                            | 2026-12-04 16:54:25.14753+00
+(8 rows)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE public.table_occupancy_sessions SET ended_at = now(), duration_seconds = GREATEST(1, EXTRACT(EPOCH FROM (now() - started_at))::int) WHERE ended_at IS NULL;" -c "UPDATE public.table_alerts SET is_resolved = true, resolved_at = now() WHERE is_resolved = false;" -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, seated_at = NULL, needs_cleaning_since = NULL, waiter_acknowledged_at = NULL;"'
+UPDATE 4
+UPDATE 2
+UPDATE 8
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE public.table_occupancy_sessions SET ended_at = now(), duration_seconds = GREATEST(1, EXTRACT(EPOCH FROM (now() - started_at))::int) WHERE ended_at IS NULL;" -c "UPDATE public.table_alerts SET is_resolved = true, resolved_at = now() WHERE is_resolved = false;" -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, seated_at = NULL, needs_cleaning_since = NULL, waiter_acknowledged_at = NULL;"'
+UPDATE 0
+UPDATE 0
+UPDATE 8
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT table_code, capacity, status, occupant_count, seated_at, needs_cleaning_since FROM public.floor_tables ORDER BY id;" -c "SELECT count(*) AS open_sessions FROM public.table_occupancy_sessions WHERE ended_at IS NULL;" -c "SELECT count(*) AS active_alerts FROM public.table_alerts WHERE is_resolved = false;"'
+ table_code | capacity | status | occupant_count | seated_at | needs_cleaning_since 
+------------+----------+--------+----------------+-----------+----------------------
+ T1         |        8 | FREE   |              0 |           | 
+ T2         |        8 | FREE   |              0 |           | 
+ T3         |        8 | FREE   |              0 |           | 
+ T4         |        8 | FREE   |              0 |           | 
+ T5         |        8 | FREE   |              0 |           | 
+ T6         |        8 | FREE   |              0 |           | 
+ T7         |        8 | FREE   |              0 |           | 
+ T8         |        8 | FREE   |              0 |           | 
+(8 rows)
+
+ open_sessions 
+---------------
+             0
+(1 row)
+
+ active_alerts 
+---------------
+             0
+(1 row)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","occupantCount":2}' && echo ""
+{"ok":true,"table":{"id":37,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":3,"layout_cols":4,"capacity":8,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-04T16:58:08.709Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.333,"w":0.25,"x":0,"y":0},"updated_at":"2026-12-04T16:58:08.707Z"}}
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_id, started_at, ended_at, duration_seconds, peak_guests, waiter_served_at, cleaned_at FROM public.table_occupancy_sessions WHERE table_id = 37 ORDER BY id DESC LIMIT 3;"'
+ id | table_id |         started_at         |           ended_at            | duration_seconds | peak_guests |       waiter_served_at       | cleaned_at 
+----+----------+----------------------------+-------------------------------+------------------+-------------+------------------------------+------------
+ 29 |       37 | 2026-12-04 16:58:08.709+00 |                               |                  |           2 |                              | 
+ 18 |       37 | 2026-12-04 16:19:15.725+00 | 2026-12-04 16:34:46.457057+00 |              931 |           2 | 2026-12-04 16:32:32.97447+00 | 
+(2 rows)
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","occupantCount":3}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","occupantCount":0}' && echo ""
+{"ok":true,"table":{"id":37,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":3,"layout_cols":4,"capacity":8,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-04T16:58:08.709Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.333,"w":0.25,"x":0,"y":0},"updated_at":"2026-12-04T16:59:25.793Z"}}
+{"ok":true,"table":{"id":37,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":3,"layout_cols":4,"capacity":8,"status":"NEEDS_CLEANING","occupant_count":0,"seated_at":"2026-12-04T16:58:08.709Z","waiter_acknowledged_at":null,"needs_cleaning_since":"2026-12-04T16:59:25.859Z","camera_source":"virtual-cam-1","camera_zone":{"h":0.333,"w":0.25,"x":0,"y":0},"updated_at":"2026-12-04T16:59:25.856Z"}}
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_id, started_at, ended_at, duration_seconds, peak_guests, cleaned_at FROM public.table_occupancy_sessions WHERE id = 29;"'
+ id | table_id |         started_at         |           ended_at            | duration_seconds | peak_guests | cleaned_at 
+----+----------+----------------------------+-------------------------------+------------------+-------------+------------
+ 29 |       37 | 2026-12-04 16:58:08.709+00 | 2026-12-04 16:59:25.856224+00 |               77 |           3 | 
+(1 row)
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_id, alert_type, is_resolved, created_at, resolved_at, message FROM public.table_alerts WHERE table_id = 37 ORDER BY id DESC LIMIT 3;"'
+ id | table_id |   alert_type   | is_resolved |          created_at           |          resolved_at          |                          message                          
+----+----------+----------------+-------------+-------------------------------+-------------------------------+-----------------------------------------------------------
+ 32 |       37 | NEEDS_CLEANING | f           | 2026-12-04 16:59:25.856224+00 |                               | T1 is empty and needs cleaning before next guests.
+ 22 |       37 | NEEDS_CLEANING | t           | 2026-12-04 16:34:46.457057+00 | 2026-12-04 16:55:36.412525+00 | T1 is empty and needs cleaning before next guests.
+ 20 |       37 | UNSERVED_5MIN  | t           | 2026-12-04 16:24:25.635249+00 | 2026-12-04 16:32:32.97447+00  | T1 has been seated for 5+ minutes without waiter service.
+(3 rows)
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_code, capacity, status, occupant_count, needs_cleaning_since, waiter_acknowledged_at FROM public.floor_tables WHERE id = 37;"'
+ id | table_code | capacity |     status     | occupant_count |    needs_cleaning_since    | waiter_acknowledged_at 
+----+------------+----------+----------------+----------------+----------------------------+------------------------
+ 37 | T1         |        8 | NEEDS_CLEANING |              0 | 2026-12-04 16:59:25.859+00 | 
+(1 row)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_id, alert_type, is_resolved, created_at, resolved_at FROM public.table_alerts WHERE id = 32;"'
+ id | table_id |   alert_type   | is_resolved |          created_at           | resolved_at 
+----+----------+----------------+-------------+-------------------------------+-------------
+ 32 |       37 | NEEDS_CLEANING | f           | 2026-12-04 16:59:25.856224+00 | 
+(1 row)

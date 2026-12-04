@@ -287,3 +287,320 @@ but
 ##
 i had checked not coming alert while tick or without tick it just like back issue it creating while i have selected with multiple table
  with occupied and need_clean perhap same issue not provide alert
+
+ ##
+  cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_code, status, occupant_count, ROUND(EXTRACT(EPOCH FROM (NOW() - COALESCE(seated_at, NOW()))))::int AS seated_sec, waiter_acknowledged_at IS NOT NULL AS acked FROM public.floor_tables ORDER BY id;" -c "SELECT id, table_id, alert_type, message, is_resolved, created_at FROM public.table_alerts ORDER BY id DESC LIMIT 10;"'
+ id | table_code |     status     | occupant_count | seated_sec | acked 
+----+------------+----------------+----------------+------------+-------
+ 37 | T1         | FREE           |              0 |          0 | f
+ 38 | T2         | NEEDS_CLEANING |              0 |          0 | f
+ 39 | T3         | FREE           |              0 |          0 | f
+ 40 | T4         | FREE           |              0 |          0 | f
+ 41 | T5         | FREE           |              0 |          0 | f
+ 42 | T6         | FREE           |              0 |          0 | f
+ 43 | T7         | FREE           |              0 |          0 | f
+ 44 | T8         | FREE           |              0 |          0 | f
+(8 rows)
+
+ id | table_id |   alert_type   |                      message                       | is_resolved |          created_at           
+----+----------+----------------+----------------------------------------------------+-------------+-------------------------------
+ 18 |       38 | NEEDS_CLEANING | T2 is empty and needs cleaning before next guests. | f           | 2026-12-03 18:42:03.042716+00
+(1 row)
+
+##
+ .venv_cv/bin/python -c "import ultralytics, cv2, requests; print('CV deps OK')"
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+ModuleNotFoundError: No module named 'ultralytics'
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ .venv_cv/bin/python -m py_compile cv_worker.py
+  File "cv_worker.py", line 1
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+                                                                         ^
+SyntaxError: invalid syntax
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ docker-compose up -d app
+[+] Running 2/2
+ ✔ Container inventory_postgres  Healthy                                                                                  0.0s 
+ ✔ Container inventory_node_app  Running                                                                                  0.0s 
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker-compose up -d app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py --source /path/to/test_video.mp4 --fps 2.5 --loop
+[+] Running 2/2
+ ✔ Container inventory_postgres  Healthy                                                                                  0.0s 
+ ✔ Container inventory_node_app  Running                                                                                  0.0s 
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/cv_worker.py", line 1
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+                                                                         ^
+SyntaxError: invalid syntax
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+NEW_SECRET=$(openssl rand -hex 24) && \
+sed -i '/^CV_API_SECRET=/d' .env && \
+echo "CV_API_SECRET=$NEW_SECRET" >> .env && \
+docker-compose up -d app
+[+] Running 2/2
+ ✔ Container inventory_postgres  Healthy                                                                                  0.0s 
+ ✔ Container inventory_node_app  Running                                       
+
+ ##
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+rm -f cv_worker.py && \
+cat << 'EOF' > cv_worker.py
+import argparse
+import os
+import time
+import cv2
+import requests
+from ultralytics import YOLO
+
+
+def count_people_in_zone(boxes_xyxy, frame_w, frame_h, zone):
+head -n 5 cv_worker.py && .venv_cv/bin/python -m py_compile cv_worker.py && echo "py_compile OK"etected:g")ndex like 0")
+import argparse
+import os
+import time
+import cv2
+import requests
+Sorry: IndentationError: expected an indented block after function definition on line 9 (cv_worker.py, line 10)ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ head -n 5 cv_worker.py
+import argparse
+import os
+import time
+import cv2
+import requests
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ .venv_cv/bin/python -m py_compile cv_worker.py
+Sorry: IndentationError: expected an indented block after function definition on line 9 (cv_worker.py, line 10)ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ 
+
+cd /home/ubuntu/cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/pip install ultralytics opencv-python-headless requests && \
+.venv_cv/bin/python -c "import ultralytics, cv2, requests; print('CV deps OK')"
+bash: .venv_cv/bin/pip: No such file or directory
+
+################
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -m pip install --no-cache-dir --extra-index-url https://download.pytorch.org/whl/cpu ultralytics opencv-python-headless requests && \
+.venv_cv/bin/python -c "import ultralytics, cv2, requests; print('CV deps OK')"
+Looking in indexes: https://pypi.org/simple, https://download.pytorch.org/whl/cpu
+Requirement already satisfied: ultralytics in ./.venv_cv/lib/python3.10/site-packages (8.4.226)
+Requirement already satisfied: opencv-python-headless in ./.venv_cv/lib/python3.10/site-packages (5.1.0.95)
+Requirement already satisfied: requests in ./.venv_cv/lib/python3.10/site-packages (2.34.2)
+Requirement already satisfied: numpy>=1.23.0 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (2.2.6)
+Requirement already satisfied: matplotlib>=3.3.0 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (3.10.9)
+Requirement already satisfied: opencv-python!=4.13.0.90,>=4.7.0 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (5.1.0.95)
+Requirement already satisfied: pillow>=7.1.2 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (12.3.0)
+Requirement already satisfied: torch>=1.8.0 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (2.14.1+cpu)
+Requirement already satisfied: torchvision>=0.9.0 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (0.29.2+cpu)
+Requirement already satisfied: psutil>=5.8.0 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (7.2.2)
+Requirement already satisfied: polars>=0.20.0 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (2.0.0)
+Requirement already satisfied: nvidia-ml-py>=12.0.0 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (13.615.71)
+Requirement already satisfied: ultralytics-thop>=2.2.4 in ./.venv_cv/lib/python3.10/site-packages (from ultralytics) (2.2.5)
+Requirement already satisfied: charset_normalizer<4,>=2 in ./.venv_cv/lib/python3.10/site-packages (from requests) (3.5.3)
+Requirement already satisfied: idna<4,>=2.5 in ./.venv_cv/lib/python3.10/site-packages (from requests) (3.21)
+Requirement already satisfied: urllib3<3,>=1.26 in ./.venv_cv/lib/python3.10/site-packages (from requests) (2.8.0)
+Requirement already satisfied: certifi>=2023.5.7 in ./.venv_cv/lib/python3.10/site-packages (from requests) (2026.11.20)
+Requirement already satisfied: contourpy>=1.0.1 in ./.venv_cv/lib/python3.10/site-packages (from matplotlib>=3.3.0->ultralytics) (1.3.2)
+Requirement already satisfied: cycler>=0.10 in ./.venv_cv/lib/python3.10/site-packages (from matplotlib>=3.3.0->ultralytics) (0.12.1)
+Requirement already satisfied: fonttools>=4.22.0 in ./.venv_cv/lib/python3.10/site-packages (from matplotlib>=3.3.0->ultralytics) (4.65.0)
+Requirement already satisfied: kiwisolver>=1.3.1 in ./.venv_cv/lib/python3.10/site-packages (from matplotlib>=3.3.0->ultralytics) (1.5.1)
+Requirement already satisfied: packaging>=20.0 in ./.venv_cv/lib/python3.10/site-packages (from matplotlib>=3.3.0->ultralytics) (26.4)
+Requirement already satisfied: pyparsing>=3 in ./.venv_cv/lib/python3.10/site-packages (from matplotlib>=3.3.0->ultralytics) (3.3.3)
+Requirement already satisfied: python-dateutil>=2.7 in ./.venv_cv/lib/python3.10/site-packages (from matplotlib>=3.3.0->ultralytics) (3.0.0)
+Requirement already satisfied: polars-runtime-32==2.0.0 in ./.venv_cv/lib/python3.10/site-packages (from polars>=0.20.0->ultralytics) (2.0.0)
+Requirement already satisfied: six>=1.6 in ./.venv_cv/lib/python3.10/site-packages (from python-dateutil>=2.7->matplotlib>=3.3.0->ultralytics) (1.17.0)
+Requirement already satisfied: tzdata in ./.venv_cv/lib/python3.10/site-packages (from python-dateutil>=2.7->matplotlib>=3.3.0->ultralytics) (2026.6)
+Requirement already satisfied: filelock in ./.venv_cv/lib/python3.10/site-packages (from torch>=1.8.0->ultralytics) (4.1.0)
+Requirement already satisfied: typing-extensions>=4.10.0 in ./.venv_cv/lib/python3.10/site-packages (from torch>=1.8.0->ultralytics) (4.16.0)
+Requirement already satisfied: setuptools>=77.0.3 in ./.venv_cv/lib/python3.10/site-packages (from torch>=1.8.0->ultralytics) (84.2.1)
+Requirement already satisfied: sympy>=1.13.3 in ./.venv_cv/lib/python3.10/site-packages (from torch>=1.8.0->ultralytics) (1.14.0)
+Requirement already satisfied: networkx>=2.5.1 in ./.venv_cv/lib/python3.10/site-packages (from torch>=1.8.0->ultralytics) (3.4.2)
+Requirement already satisfied: jinja2 in ./.venv_cv/lib/python3.10/site-packages (from torch>=1.8.0->ultralytics) (3.1.6)
+Requirement already satisfied: fsspec>=0.8.5 in ./.venv_cv/lib/python3.10/site-packages (from torch>=1.8.0->ultralytics) (2026.9.0)
+Requirement already satisfied: mpmath<1.4,>=1.1.0 in ./.venv_cv/lib/python3.10/site-packages (from sympy>=1.13.3->torch>=1.8.0->ultralytics) (1.3.0)
+Requirement already satisfied: MarkupSafe>=2.0 in ./.venv_cv/lib/python3.10/site-packages (from jinja2->torch>=1.8.0->ultralytics) (3.0.3)
+CV deps OK
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+du -sh .venv_cv && \
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "cv_worker.py OK"
+1.6G    .venv_cv
+Sorry: IndentationError: expected an indented block after function definition on line 9 (cv_worker.py, line 10)ubuntu@ubuntu-HPubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -m pip list && \
+NVIDIA_PKGS=$(.venv_cv/bin/python -m pip list --format=freeze | cut -d= -f1 | grep -iE '^(nvidia|cuda|triton)' || true) && \
+if [ -n "$NVIDIA_PKGS" ]; then
+  echo "Removing unwanted GPU packages: $NVIDIA_PKGS"
+  .venv_cv/bin/python -m pip uninstall -y $NVIDIA_PKGS
+else
+  echo "No nvidia/cuda/triton packages found in .venv_cv"
+fi && \
+du -sh .venv_cv
+Package                Version
+---------------------- ----------
+certifi                2026.11.20
+charset-normalizer     3.5.3
+contourpy              1.3.2
+cycler                 0.12.1
+filelock               4.1.0
+fonttools              4.65.0
+fsspec                 2026.9.0
+idna                   3.21
+Jinja2                 3.1.6
+kiwisolver             1.5.1
+MarkupSafe             3.0.3
+matplotlib             3.10.9
+mpmath                 1.3.0
+networkx               3.4.2
+numpy                  2.2.6
+nvidia-ml-py           13.615.71
+opencv-python          5.1.0.95
+opencv-python-headless 5.1.0.95
+packaging              26.4
+pillow                 12.3.0
+pip                    26.3
+polars                 2.0.0
+polars-runtime-32      2.0.0
+psutil                 7.2.2
+pyparsing              3.3.3
+python-dateutil        3.0.0
+requests               2.34.2
+setuptools             84.2.1
+six                    1.17.0
+sympy                  1.14.0
+torch                  2.14.1+cpu
+torchvision            0.29.2+cpu
+typing_extensions      4.16.0
+tzdata                 2026.6
+ultralytics            8.4.226
+ultralytics-thop       2.2.5
+urllib3                2.8.0
+wheel                  0.48.0
+Removing unwanted GPU packages: nvidia-ml-py
+Found existing installation: nvidia-ml-py 13.615.71
+Uninstalling nvidia-ml-py-13.615.71:
+  Successfully uninstalled nvidia-ml-py-13.615.71
+1.6G    .venv_cv
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+for item in ".venv_cv/" "*.pt" "__pycache__/"; do
+  grep -qxF "$item" .gitignore 2>/dev/null || echo "$item" >> .gitignore
+done && \
+tail -n 10 .gitignore
+.env
+.env.*
+repomix-output.*
+pgdata/
+postgres_data/
+backups/*.sql
+repomix.config.json
+gemini-codebase.xml
+.venv_cv/
+*.pt__pycache__/
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+python3 - << 'PY'
+script = """import argparse
+import os
+import time
+import cv2
+import requests
+from ultralytics import YOLO
+
+
+def count_people_in_zone(boxes_xyxy, frame_w, frame_h, zone):
+zx1 = zone["x"] * frame_w
+zy1 = zone["y"] * frame_h
+zx2 = (zone["x"] + zone["w"]) * frame_w
+zy2 = (zone["y"] + zone["h"]) * frame_h
+
+count = 0
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "cv_worker.py OK"sp.text}")code})")out=5) detected:
+  File "<stdin>", line 110
+    f.write(script)
+    ^
+IndentationError: expected an indented block after 'with' statement on line 109
+Sorry: IndentationError: expected an indented block after function definition on line 9 (cv_worker.py, line 10)ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+python3 - << 'PY'
+script = """import argparse
+import os
+import time
+import cv2
+import requests
+from ultralytics import YOLO
+
+
+def count_people_in_zone(boxes_xyxy, frame_w, frame_h, zone):
+zx1 = zone["x"] * frame_w
+zy1 = zone["y"] * frame_h
+zx2 = (zone["x"] + zone["w"]) * frame_w
+zy2 = (zone["y"] + zone["h"]) * frame_h
+
+count = 0
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "cv_worker.py OK"sp.text}")code})")out=5) detected:
+  File "<stdin>", line 110
+    f.write(script)
+    ^
+IndentationError: expected an indented block after 'with' statement on line 109
+Sorry: IndentationError: expected an indented block after function definition on line 9 (cv_worker.py, line 10)ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ git rm -r --cached
+fatal: No pathspec was given. Which files should I remove?
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ git rm -r --cached^C
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+python3 -c '
+p = ".gitignore"
+txt = open(p, encoding="utf-8").read().replace("*.pt__pycache__/", "*.pt\n__pycache__/")
+lines = [ln.rstrip() for ln in txt.splitlines() if ln.strip()]
+for must in [".venv_cv/", "*.pt", "__pycache__/"]:
+    if must not in lines:
+        lines.append(must)
+open(p, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+' && \
+git rm -r --cached node_modules 2>/dev/null || true && \
+tail -n 6 .gitignore
+backups/*.sql
+repomix.config.json
+gemini-codebase.xml
+.venv_cv/
+*.pt
+__pycache__/
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ tail -n 6 .gitignore
+backups/*.sql
+repomix.config.json
+gemini-codebase.xml
+.venv_cv/
+*.pt
+__pycache__/
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+python3 - << 'PY'
+import base64
+
+b64 = (
+"aW1wb3J0IGFyZ3BhcnNlCmltcG9ydCBvcwppbXBvcnQgdGltZQppbXBvcnQgY3YyCmltcG9ydCByZXF1ZXN0cwo"
+"KZnJvbSB1bHRyYWx5dGljcyBpbXBvcnQgWU9MTwoKCmRlZiBjb3VudF9wZW9wbGVfaW5fem9uZShib3hlc194eXh5LCBmcmFtZV93LCBmcmFtZV9oLCB6b25lKToKICAgIHp4MSA9IHpvbmVbIngiXSAqIGZyYW1lX3cKICAgIHp5MSA9IHpvbmVbInkiXSAqIGZyYW1lX2gKICAgIHp4MiA9ICh6b25lWyJ4Il0gKyB6b25lWyJ3Il0pICogZnJhbWVfdwogICAgeXkyID0gKHpvbmVbInkiXSArIHpvbmVbImgiXSkgKiBmcmFtZV9oCgogICAgY291bnQgPSAwCiAgICBmb3IgYm94IGluIGJveGVzX3h5eHk6CiAgICAgICAgeDEsIHkxLCB4MiwgeTIgPSBib3gKICAgICAgICBjeCA9ICh4MSArIHgyKSAvIDIuMAogICAgICAgIGN5ID0gKHkxICsgeTIpIC8gMi4wCiAgICAgICAgaWYgenhxMSA8PSBjeSA8PSB6eDIgYW5kIHp5MSA8PSBjeSA8PSB6eTI6CiAgICAgICAgICAgIGNvdW50ICs9IDEKICAgIHJldHVybiBjb3VudAoKCmRlZiBtYWluKCk6CiAgICBwYXJzZXIgPSBhcmdwYXJzZS5Bcmd1bWVudFBhcnNlcihkZXNjcmlwdGlvbj0iTG93LVJBTSBZT0xPIFRhYmxlIE9jY3VwYW5jeSBXb3JrZXIiKQogICAgcGFyc2VyLmFkZF9hcmd1bWVudCgiLS1zb3VyY2UiLCByZXF1aXJlZD1UcnVlLCBoZWxwPSJWaWRlbyBmaWxlLCBzdHJlYW0gVVJMLCBvciB3ZWJjYW0gaW5kZXggbGlrZSAwIikKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoIi0tYXBpLXVybCIsIGRlZmF1bHQ9Imh0dHA6Ly9sb2NhbGhvc3Q6MzAwMC9hcGkvY3YvdGFibGUtdGVsZW1ldHJ5IikKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoIi0tc2VjcmV0IiwgZGVmYXVsdD1vcy5nZXRlbnYoIkNWX0FQSV9TRUNSRVQiLCAiIikpCiAgICBwYXJzZXIuYWRkX2FyZ3VtZW50KCItLW1vZGVsIiwgZGVmYXVsdD0ieW9sb3Y4bi5wdCIpCiAgICBwYXJzZXIuYWRkX2FyZ3VtZW50KCItLWZwcyIsIHR5cGU9ZmxvYXQsIGRlZmF1bHQ9Mi41KQogICAgcGFyc2VyLmFkZF9hcmd1bWVudCgiLS1pbWdzeiIsIHR5cGU9aW50LCBkZWZhdWx0PTQxNikKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoIi0tY29uZiIsIHR5cGU9ZmxvYXQsIGRlZmF1bHQ9MC40NSkKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoIi0tZGVib3VuY2Utc2VjIiwgdHlwZT1mbG9hdCwgZGVmYXVsdD0zLjApCiAgICBwYXJzZXIuYWRkX2FyZ3VtZW50KCItLWxvb3AiLCBhY3Rpb249InN0b3BfdHJ1ZSIsIGhlbHA9Ikxvb3AgdmlkZW8gZmlsZSIpCiAgICBhenhzID0gcGFyc2VyLnBhcnNlX2FyZ3MoKQogICAgYXJncyA9IGF4enMKCiAgICBpZiBub3QgYXJncy5zZWNyZXQ6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiTWlzc2luZyBDVl9BUElfU0VDUkVULiIpCgogICAgc3JjID0gaW50KGFyZ3Muc291cmNlKSBpZiBhcmdzLnNvdXJjZS5pc2RpZ2l0KCkgZWxzZSBhcmdzLnNvdXJjZQogICAgbW9kZWwgPSBZT0xPKGFyZ3MubW9kZWwpCgogICAgem9uZXMgPSB7CiAgICAgICAgIlQxIjogeyJ4IjogMC4wMiwgInkiOiAwLjA1LCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQyIjogeyJ4IjogMC4zNSwgInkiOiAwLjA1LCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQzIjogeyJ4IjogMC42OCwgInkiOiAwLjA1LCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQ0IjogeyJ4IjogMC4wMiwgInkiOiAwLjUyLCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQ1IjogeyJ4IjogMC4zNSwgInkiOiAwLjUyLCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQ2IjogeyJ4IjogMC42OCwgInkiOiAwLjUyLCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICB9CgogICAgcGVuZGluZ19jb3VudCA9IHtrOiBOb25lIGZvciBrIGluIHpvbmVzfQogICAgcGVuZGluZ19zaW5jZSA9IHtrOiAwLjAgZm9yIGsgaW4gem9uZXN9CiAgICBsYXN0X3NlbnRfY291bnQgPSB7azogTm9uZSBmb3IgayBpbiB6b25lc30KCiAgICBtaW5faW50ZXJ2YWwgPSAxLjAgLyBtYXgoMC41LCBhcmdzLmZwcykKICAgIGhlYWRlcnMgPSB7IlgtQ1YtU2VjcmV0IjogYXJncy5zZWNyZXQsICJDb250ZW50LVR5cGUiOiAiYXBwbGljYXRpb24vanNvbiJ9CgogICAgd2hpbGUgVHJ1ZToKICAgICAgICBjYXAgPSBjdjIuVmlkZW9DYXB0dXJlKHNyYykKICAgICAgICBpZiBub3QgY2FwLmlzT3BlbmVkKCk6CiAgICAgICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoZiJVbmFibGUgdG8gb3BlbiB2aWRlbyBzb3VyY2U6IHthcmdzLnNvdXJjZX0iKQoKICAgICAgICBwcmludChmIlN0cmVhbWluZyBmcm9tIHthcmdzLnNvdXJjZX0gYXQgfnthcmdzLmZwcykgRlBTIChpbWdzej17YXJncy5pbWdzKX0pLi4uIikKICAgICAgICB3aGlsZSBUcnVlOgogICAgICAgICAgICB0MCA9IHRpbWUubW9ub3RvbmljKCkKICAgICAgICAgICAgb2ssIGZyYW1lID0gY2FwLnJlYWQoKQogICAgICAgICAgICBpZiBub3Qgb2s6CiAgICAgICAgICAgICAgICBicmVhawoKICAgICAgICAgICAgaCwgdyA9IGZyYW1lLnNoYXBlWzo6LTFdCiAgICAgICAgICAgIGgsIHcgPSBmcmFtZS5zaGFwZVswOjJdCiAgICAgICAgICAgIHJlc3VsdHMgPSBtb2RlbC5wcmVkaWN0KGZyYW1lLCBjbGFzc2VzPVswXSwgY29uZj1hcmdzLmNvbmYsIGltZ3N6PWFyZ3MuaW1nc3osIHZlcmJvc2U9RmFsc2UpCiAgICAgICAgICAgIGJveGVzID0gW10KICAgICAgICAgICAgaWYgcmVzdWx0cyBhbmQgcmVzdWx0c1swXS5ib3hlcyBpcyBub3QgTm9uZSBhbmQgbGVuKHJlc3VsdHNbMF0uYm94ZXMueHl4eSkgPiAwOgogICAgICAgICAgICAgICAgYm94ZXMgPSByZXN1bHRzWzBdLmJveGVzLnh5eHkuY3BwKCkubnVtcHkoKQogICAgICAgICAgICBub3cgPSB0aW1lLm1vbm90b25pYygpCiAgICAgICAgICAgIGZvciB0Y29kZSwgem9uZSBpbiB6b25lcy5pdGVtcygpOgogICAgICAgICAgICAgICAgZGV0ZWN0ZWQgPSBjb3VudF9wZW9wbGVfaW5fem9uZShib3hlcywgdywgaCwgem9uZSkKICAgICAgICAgICAgICAgIGlmIHBlbmRpbmdfY291bnRbdGNvZGVdICE9IGRldGVjdGVkOgogICAgICAgICAgICAgICAgICAgIHBlbmRpbmdfY291bnRbdGNvZGVdID0gZGV0ZWN0ZWQKICAgICAgICAgICAgICAgICAgICBwZW5kaW5nX3NpbmNlW3Rjb2RlXSA9IG5vdwogICAgICAgICAgICAgICAgZWxpZiAobm93IC0gcGVuZGluZ19zaW5jZVt0Y29kZV0pID49IGFyZ3MuZGVib3VuY2Utc2VjIGFuZCBsYXN0X3NlbnRfY291bnRbdGNvZGVdICE9IGRldGVjdGVkOgogICAgICAgICAgICAgICAgICAgIHBheWxvYWQgPSB7InRhYmxlQ29kZSI6IHRjb2RlLCAib2NjdXBhbnRDb3VudCI6IGludChkZXRlY3RlZCl9CiAgICAgICAgICAgICAgICAgICAgdHJ5OgogICAgICAgICAgICAgICAgICAgICAgICByZXNwID0gcmVxdWVzdHMucG9zdChhcmdzLmFwaS11cmwsIGpzb249cGF5bG9hZCwgaGVhZGVycz1oZWFkZXJzLCB0aW1lb3V0PTUpCiAgICAgICAgICAgICAgICAgICAgICBpZiByZXNwLm9rOgogICAgICAgICAgICAgICAgICAgICAgICAgICBsYXN0X3NlbnRfY291bnRbdGNvZGVdID0gZGV0ZWN0ZWQKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHByaW50KGYiW1NFTlRdIHt0Y29kZX0gLT4ge2RldGVjdGVkfSBwZW9wbGUge3Jlc3Auc3RhdHVzX2NvZGV9IikKICAgICAgICAgICAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICAgICAgICAgICAgICBwcmludChmIltFUlJdIHt0Y29kZX0gLT4ge3Jlc3Auc3RhdHVzX2NvZGV9OiB7cmVzcC50ZXh0fSIpCiAgICAgICAgICAgICAgICAgICAgZXhjZXB0IHJlcXVlc3RzLlJlcXVlc3RFeGNlcHRpb24gYXMgZXhjOgogICAgICAgICAgICAgICAgICAgICAgICBwcmludChmIltORVRfRVJSXSB7dGNvZGV9OiB7ZXhjfSIpCgogICAgICAgICAgICBzbGVlcF9mb3IgPSBtaW5faW50ZXJ2YWwgLSAodGltZS5tb25vdG9uaWMoKSAtIHQwKQogICAgICAgICAgICBpZiBzbGVlcF9mb3IgPiAwOgogICAgICAgICAgICAgICAgdGltZS5zbGVlcChzbGVlcF9mb3IpCgogICAgICAgIGNhcC5yZWxlYXNlKCkKICAgICAgICBpZiBub3QgYXJncy5sb29wOgogICAgICAgICAgICBicmVhawogICAgICAgIHRpbWUuc2xlZXAoMS4wKQoKCmlmIF9fbmF.venv_cv/bin/python -m py_compile cv_worker.py && echo "cv_worker.py syntax OK"hawogICAgICAgIHRpbWUuc2xlZXAoMS4wKQoKCmlmIF9fbmF
+Decoded cv_worker.py successfully
+  File "cv_worker.py", line 67
+    print(f"Streaming from {args.source} at ~{args.fps) FPS (imgsz={args.imgs)})...")
+                                                                                    ^
+SyntaxError: f-string: unmatched ')'
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+python3 - << 'PY'
+import base64
+
+b64 = (
+"aW1wb3J0IGFyZ3BhcnNlCmltcG9ydCBvcwppbXBvcnQgdGltZQppbXBvcnQgY3YyCmltcG9ydCByZXF1ZXN0cwo"
+"KZnJvbSB1bHRyYWx5dGljcyBpbXBvcnQgWU9MTwoKCmRlZiBjb3VudF9wZW9wbGVfaW5fem9uZShib3hlc194eXh5LCBmcmFtZV93LCBmcmFtZV9oLCB6b25lKToKICAgIHp4MSA9IHpvbmVbIngiXSAqIGZyYW1lX3cKICAgIHp5MSA9IHpvbmVbInkiXSAqIGZyYW1lX2gKICAgIHp4MiA9ICh6b25lWyJ4Il0gKyB6b25lWyJ3Il0pICogZnJhbWVfdwogICAgeXkyID0gKHpvbmVbInkiXSArIHpvbmVbImgiXSkgKiBmcmFtZV9oCgogICAgY291bnQgPSAwCiAgICBmb3IgYm94IGluIGJveGVzX3h5eHk6CiAgICAgICAgeDEsIHkxLCB4MiwgeTIgPSBib3gKICAgICAgICBjeCA9ICh4MSArIHgyKSAvIDIuMAogICAgICAgIGN5ID0gKHkxICsgeTIpIC8gMi4wCiAgICAgICAgaWYgenhxMSA8PSBjeSA8PSB6eDIgYW5kIHp5MSA8PSBjeSA8PSB6eTI6CiAgICAgICAgICAgIGNvdW50ICs9IDEKICAgIHJldHVybiBjb3VudAoKCmRlZiBtYWluKCk6CiAgICBwYXJzZXIgPSBhcmdwYXJzZS5Bcmd1bWVudFBhcnNlcihkZXNjcmlwdGlvbj0iTG93LVJBTSBZT0xPIFRhYmxlIE9jY3VwYW5jeSBXb3JrZXIiKQogICAgcGFyc2VyLmFkZF9hcmd1bWVudCgiLS1zb3VyY2UiLCByZXF1aXJlZD1UcnVlLCBoZWxwPSJWaWRlbyBmaWxlLCBzdHJlYW0gVVJMLCBvciB3ZWJjYW0gaW5kZXggbGlrZSAwIikKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoIi0tYXBpLXVybCIsIGRlZmF1bHQ9Imh0dHA6Ly9sb2NhbGhvc3Q6MzAwMC9hcGkvY3YvdGFibGUtdGVsZW1ldHJ5IikKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoIi0tc2VjcmV0IiwgZGVmYXVsdD1vcy5nZXRlbnYoIkNWX0FQSV9TRUNSRVQiLCAiIikpCiAgICBwYXJzZXIuYWRkX2FyZ3VtZW50KCItLW1vZGVsIiwgZGVmYXVsdD0ieW9sb3Y4bi5wdCIpCiAgICBwYXJzZXIuYWRkX2FyZ3VtZW50KCItLWZwcyIsIHR5cGU9ZmxvYXQsIGRlZmF1bHQ9Mi41KQogICAgcGFyc2VyLmFkZF9hcmd1bWVudCgiLS1pbWdzeiIsIHR5cGU9aW50LCBkZWZhdWx0PTQxNikKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoIi0tY29uZiIsIHR5cGU9ZmxvYXQsIGRlZmF1bHQ9MC40NSkKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoIi0tZGVib3VuY2Utc2VjIiwgdHlwZT1mbG9hdCwgZGVmYXVsdD0zLjApCiAgICBwYXJzZXIuYWRkX2FyZ3VtZW50KCItLWxvb3AiLCBhY3Rpb249InN0b3BfdHJ1ZSIsIGhlbHA9Ikxvb3AgdmlkZW8gZmlsZSIpCiAgICBhenhzID0gcGFyc2VyLnBhcnNlX2FyZ3MoKQogICAgYXJncyA9IGF4enMKCiAgICBpZiBub3QgYXJncy5zZWNyZXQ6CiAgICAgICAgcmFpc2UgU3lzdGVtRXhpdCgiTWlzc2luZyBDVl9BUElfU0VDUkVULiIpCgogICAgc3JjID0gaW50KGFyZ3Muc291cmNlKSBpZiBhcmdzLnNvdXJjZS5pc2RpZ2l0KCkgZWxzZSBhcmdzLnNvdXJjZQogICAgbW9kZWwgPSBZT0xPKGFyZ3MubW9kZWwpCgogICAgem9uZXMgPSB7CiAgICAgICAgIlQxIjogeyJ4IjogMC4wMiwgInkiOiAwLjA1LCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQyIjogeyJ4IjogMC4zNSwgInkiOiAwLjA1LCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQzIjogeyJ4IjogMC42OCwgInkiOiAwLjA1LCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQ0IjogeyJ4IjogMC4wMiwgInkiOiAwLjUyLCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQ1IjogeyJ4IjogMC4zNSwgInkiOiAwLjUyLCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICAgICAgIlQ2IjogeyJ4IjogMC42OCwgInkiOiAwLjUyLCAidyI6IDAuMzAsICJoIjogMC40Mn0sCiAgICB9CgogICAgcGVuZGluZ19jb3VudCA9IHtrOiBOb25lIGZvciBrIGluIHpvbmVzfQogICAgcGVuZGluZ19zaW5jZSA9IHtrOiAwLjAgZm9yIGsgaW4gem9uZXN9CiAgICBsYXN0X3NlbnRfY291bnQgPSB7azogTm9uZSBmb3IgayBpbiB6b25lc30KCiAgICBtaW5faW50ZXJ2YWwgPSAxLjAgLyBtYXgoMC41LCBhcmdzLmZwcykKICAgIGhlYWRlcnMgPSB7IlgtQ1YtU2VjcmV0IjogYXJncy5zZWNyZXQsICJDb250ZW50LVR5cGUiOiAiYXBwbGljYXRpb24vanNvbiJ9CgogICAgd2hpbGUgVHJ1ZToKICAgICAgICBjYXAgPSBjdjIuVmlkZW9DYXB0dXJlKHNyYykKICAgICAgICBpZiBub3QgY2FwLmlzT3BlbmVkKCk6CiAgICAgICAgICAgIHJhaXNlIFN5c3RlbUV4aXQoZiJVbmFibGUgdG8gb3BlbiB2aWRlbyBzb3VyY2U6IHthcmdzLnNvdXJjZX0iKQoKICAgICAgICBwcmludChmIlN0cmVhbWluZyBmcm9tIHthcmdzLnNvdXJjZX0gYXQgfnthcmdzLmZwcykgRlBTIChpbWdzej17YXJncy5pbWdzKX0pLi4uIikKICAgICAgICB3aGlsZSBUcnVlOgogICAgICAgICAgICB0MCA9IHRpbWUubW9ub3RvbmljKCkKICAgICAgICAgICAgb2ssIGZyYW1lID0gY2FwLnJlYWQoKQogICAgICAgICAgICBpZiBub3Qgb2s6CiAgICAgICAgICAgICAgICBicmVhawoKICAgICAgICAgICAgaCwgdyA9IGZyYW1lLnNoYXBlWzo6LTFdCiAgICAgICAgICAgIGgsIHcgPSBmcmFtZS5zaGFwZVswOjJdCiAgICAgICAgICAgIHJlc3VsdHMgPSBtb2RlbC5wcmVkaWN0KGZyYW1lLCBjbGFzc2VzPVswXSwgY29uZj1hcmdzLmNvbmYsIGltZ3N6PWFyZ3MuaW1nc3osIHZlcmJvc2U9RmFsc2UpCiAgICAgICAgICAgIGJveGVzID0gW10KICAgICAgICAgICAgaWYgcmVzdWx0cyBhbmQgcmVzdWx0c1swXS5ib3hlcyBpcyBub3QgTm9uZSBhbmQgbGVuKHJlc3VsdHNbMF0uYm94ZXMueHl4eSkgPiAwOgogICAgICAgICAgICAgICAgYm94ZXMgPSByZXN1bHRzWzBdLmJveGVzLnh5eHkuY3BwKCkubnVtcHkoKQogICAgICAgICAgICBub3cgPSB0aW1lLm1vbm90b25pYygpCiAgICAgICAgICAgIGZvciB0Y29kZSwgem9uZSBpbiB6b25lcy5pdGVtcygpOgogICAgICAgICAgICAgICAgZGV0ZWN0ZWQgPSBjb3VudF9wZW9wbGVfaW5fem9uZShib3hlcywgdywgaCwgem9uZSkKICAgICAgICAgICAgICAgIGlmIHBlbmRpbmdfY291bnRbdGNvZGVdICE9IGRldGVjdGVkOgogICAgICAgICAgICAgICAgICAgIHBlbmRpbmdfY291bnRbdGNvZGVdID0gZGV0ZWN0ZWQKICAgICAgICAgICAgICAgICAgICBwZW5kaW5nX3NpbmNlW3Rjb2RlXSA9IG5vdwogICAgICAgICAgICAgICAgZWxpZiAobm93IC0gcGVuZGluZ19zaW5jZVt0Y29kZV0pID49IGFyZ3MuZGVib3VuY2Utc2VjIGFuZCBsYXN0X3NlbnRfY291bnRbdGNvZGVdICE9IGRldGVjdGVkOgogICAgICAgICAgICAgICAgICAgIHBheWxvYWQgPSB7InRhYmxlQ29kZSI6IHRjb2RlLCAib2NjdXBhbnRDb3VudCI6IGludChkZXRlY3RlZCl9CiAgICAgICAgICAgICAgICAgICAgdHJ5OgogICAgICAgICAgICAgICAgICAgICAgICByZXNwID0gcmVxdWVzdHMucG9zdChhcmdzLmFwaS11cmwsIGpzb249cGF5bG9hZCwgaGVhZGVycz1oZWFkZXJzLCB0aW1lb3V0PTUpCiAgICAgICAgICAgICAgICAgICAgICBpZiByZXNwLm9rOgogICAgICAgICAgICAgICAgICAgICAgICAgICBsYXN0X3NlbnRfY291bnRbdGNvZGVdID0gZGV0ZWN0ZWQKICAgICAgICAgICAgICAgICAgICAgICAgICAgIHByaW50KGYiW1NFTlRdIHt0Y29kZX0gLT4ge2RldGVjdGVkfSBwZW9wbGUge3Jlc3Auc3RhdHVzX2NvZGV9IikKICAgICAgICAgICAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICAgICAgICAgICAgICBwcmludChmIltFUlJdIHt0Y29kZX0gLT4ge3Jlc3Auc3RhdHVzX2NvZGV9OiB7cmVzcC50ZXh0fSIpCiAgICAgICAgICAgICAgICAgICAgZXhjZXB0IHJlcXVlc3RzLlJlcXVlc3RFeGNlcHRpb24gYXMgZXhjOgogICAgICAgICAgICAgICAgICAgICAgICBwcmludChmIltORVRfRVJSXSB7dGNvZGV9OiB7ZXhjfSIpCgogICAgICAgICAgICBzbGVlcF9mb3IgPSBtaW5faW50ZXJ2YWwgLSAodGltZS5tb25vdG9uaWMoKSAtIHQwKQogICAgICAgICAgICBpZiBzbGVlcF9mb3IgPiAwOgogICAgICAgICAgICAgICAgdGltZS5zbGVlcChzbGVlcF9mb3IpCgogICAgICAgIGNhcC5yZWxlYXNlKCkKICAgICAgICBpZiBub3QgYXJncy5sb29wOgogICAgICAgICAgICBicmVhawogICAgICAgIHRpbWUuc2xlZXAoMS4wKQoKCmlmIF9fbmF.venv_cv/bin/python -m py_compile cv_worker.py && echo "cv_worker.py syntax OK"hawogICAgICAgIHRpbWUuc2xlZXAoMS4wKQoKCmlmIF9fbmF
+Decoded cv_worker.py successfully
+  File "cv_worker.py", line 67
+    print(f"Streaming from {args.source} at ~{args.fps) FPS (imgsz={args.imgs)})...")
+                                                                                    ^
+SyntaxError: f-string: unmatched ')'
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+python3 - << 'PY'
+txt = open("cv_worker.py", encoding="utf-8").read()
+txt = txt.replace(
+'print(f"Streaming from {args.source} at ~{args.fps) FPS (imgsz={args.imgs)})...")',
+'print(f"Streaming from {args.source} at ~{args.fps} FPS (imgsz={args.imgsz})...")'
+)
+open("cv_worker.py", "w", encoding="utf-8").write(txt)
+PY
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ grep -n "Streaming from" cv_worker.py
+67:        print(f"Streaming from {args.source} at ~{args.fps} FPS (imgsz={args.imgsz})...")
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "cv_worker.py syntax OK"
+Sorry: IndentationError: unindent does not match any outer indentation level (cv_worker.py, line 90)ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ 
+
+###############

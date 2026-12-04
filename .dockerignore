@@ -12,3 +12,6 @@ README.md
 repomix.config.json
 *.xml
 gemini-codebase.xml
+.venv_cv/
+*.pt
+*.pt__pycache__/

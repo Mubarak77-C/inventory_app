@@ -1205,3 +1205,195 @@ Streaming from temp/restaurant_wide.mp4 at ~2.5 FPS (imgsz=416)...
 [SENT] T6 -> 0 people (200)
 [SENT] T5 -> 0 people (200)
 [SENT] T6 -> 1 people (200)
+
+###
+"fix:issue unbounded open sessions and stale/unauthenticated telemetry. In real operations, a guest table does not stay occupied for 12 hours overnight, and a stopped or crashed worker should not leave sessions hanging indefinitely or allow spoofed updates. /tableReservation"
+Close open runaway sessions and check T2's current state
+Step 1 · Clean up T2's 709m+ session
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE public.table_occupancy_sessions SET ended_at = now(), duration_seconds = GREATEST(1, EXTRACT(EPOCH FROM (now() - started_at))::int) WHERE ended_at IS NULL;" -c "UPDATE public.table_alerts SET is_resolved = true, resolved_at = now() WHERE is_resolved = false;" -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, seated_at = NULL, needs_cleaning_since = NULL, waiter_acknowledged_at = NULL;" -c "SELECT table_code, status, occupant_count, seated_at FROM public.floor_tables WHERE table_code = '\''T2'\'';"'
+UPDATE 2
+UPDATE 2
+UPDATE 8
+ table_code | status | occupant_count | seated_at 
+------------+--------+----------------+-----------
+ T2         | FREE   |              0 | 
+(1 row)
+
+
+Locate the /api/cv/table-telemetry route and controller file
+Step 2 · Inspect your telemetry handler
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+grep -rn "table-telemetry" . --exclude-dir=node_modules --exclude-dir=.venv_cv --exclude-dir=.git
+ updates occupant_count and transitions the table to seated/occupied (depending on your tableModel.js rules).
+./testing/terminal/yolo comp_vision on table detect obj.txt:717:curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+./testing/terminal/yolo comp_vision on table detect obj.txt:721:curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+./testing/terminal/yolo comp_vision on table detect obj.txt:770:curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+./testing/terminal/yolo comp_vision on table detect obj.txt:774:curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+./testing/terminal/yolo comp_vision on table detect obj.txt:909:curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+./testing/terminal/yolo comp_vision on table detect obj.txt:925:curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+./testing/terminal/yolo comp_vision on table detect obj.txt:929:curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+./cv_worker.py:28:    parser.add_argument("--api-url", default="http://localhost:3000/api/cv/table-telemetry")
+./routes/tableRouter.js:13:router.post("/api/cv/table-telemetry", tableController.ingestCvTelemetry);
+grep: ./__pycache__/cv_worker.cpython-310.pyc: binary file matches
+
+ Print ingestCvTelemetry and session/table logic
+Step 3 · Inspect controller and model 
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba routes/tableRouter.js | sed -n '1,35p' && \
+grep -rn -n -C 25 "ingestCvTelemetry" controllers/ models/ routes/ 2>/dev/null
+     1  const express = require("express");
+     2  const router = express.Router();
+     3  const { requireRole } = require("../middleware/authMiddleware");
+     4  const tableController = require("../controllers/tableController");
+     5
+     6  const floorAccess = requireRole("admin", "manager", "staff");
+     7  const layoutAdminOnly = requireRole("admin");
+     8
+     9  router.get("/tableReservation", floorAccess, tableController.showTableReservation);
+    10  router.post("/tableReservation/layout", layoutAdminOnly, tableController.createGridLayout);
+    11  router.post("/tableReservation/:id/simulate", floorAccess, tableController.simulateTableState);
+    12  router.post("/tableReservation/:id/acknowledge", floorAccess, tableController.acknowledgeTableAction);
+    13  router.post("/api/cv/table-telemetry", tableController.ingestCvTelemetry);
+    14
+    15  module.exports = router;
+controllers/tableController.js-105-
+controllers/tableController.js-106-async function acknowledgeTableAction(req, res, next) {
+controllers/tableController.js-107-try {
+controllers/tableController.js-108-const tableId = Number(req.params.id);
+controllers/tableController.js-109-const { action } = req.body;
+controllers/tableController.js-110-const updated = await tableModel.acknowledgeTable(tableId, action);
+controllers/tableController.js-111-if (!updated) {
+controllers/tableController.js-112-  return res.status(404).redirect("/tableReservation?msg=" + encodeURIComponent("Table not found."));
+controllers/tableController.js-113-}
+controllers/tableController.js-114-res.redirect("/tableReservation?msg=" + encodeURIComponent(`${updated.table_code} updated (${action}).`));
+controllers/tableController.js-115-} catch (err) {
+controllers/tableController.js-116-next(err);
+controllers/tableController.js-117-}
+controllers/tableController.js-118-}
+controllers/tableController.js-119-
+controllers/tableController.js-120-function verifyCvSecret(req) {
+controllers/tableController.js-121-const expected = process.env.CV_API_SECRET;
+controllers/tableController.js-122-if (!expected) return false;
+controllers/tableController.js-123-const provided = String(req.headers["x-cv-secret"] || "");
+controllers/tableController.js-124-const a = Buffer.from(provided);
+controllers/tableController.js-125-const b = Buffer.from(expected);
+controllers/tableController.js-126-if (a.length !== b.length || a.length === 0) return false;
+controllers/tableController.js-127-return crypto.timingSafeEqual(a, b);
+controllers/tableController.js-128-}
+controllers/tableController.js-129-
+controllers/tableController.js:130:async function ingestCvTelemetry(req, res, next) {
+controllers/tableController.js-131-try {
+controllers/tableController.js-132-if (!verifyCvSecret(req)) {
+controllers/tableController.js-133-  return res.status(401).json({ error: "Invalid or missing CV secret." });
+controllers/tableController.js-134-}
+controllers/tableController.js-135-const { tableCode, occupantCount } = req.body || {};
+controllers/tableController.js-136-if (!tableCode || typeof occupantCount !== "number" || occupantCount < 0) {
+controllers/tableController.js-137-  return res.status(400).json({ error: "tableCode and non-negative numeric occupantCount are required." });
+controllers/tableController.js-138-}
+controllers/tableController.js-139-
+controllers/tableController.js-140-const tRes = await pool.query(`SELECT id, status FROM public.floor_tables WHERE table_code = $1`, [String(tableCode).trim()]);
+controllers/tableController.js-141-if (tRes.rowCount === 0) {
+controllers/tableController.js-142-  return res.status(404).json({ error: "Table not found." });
+controllers/tableController.js-143-}
+controllers/tableController.js-144-
+controllers/tableController.js-145-const row = tRes.rows[0];
+controllers/tableController.js-146-let nextStatus = "FREE";
+controllers/tableController.js-147-if (occupantCount > 0) {
+controllers/tableController.js-148-  nextStatus = "OCCUPIED";
+controllers/tableController.js-149-} else if (row.status === "OCCUPIED") {
+controllers/tableController.js-150-  nextStatus = "NEEDS_CLEANING";
+controllers/tableController.js-151-} else {
+controllers/tableController.js-152-  nextStatus = row.status;
+controllers/tableController.js-153-}
+controllers/tableController.js-154-
+controllers/tableController.js-155-const updated = await tableModel.setTableState(row.id, { status: nextStatus, occupantCount });
+controllers/tableController.js-156-return res.json({ ok: true, table: updated });
+controllers/tableController.js-157-} catch (err) {
+controllers/tableController.js-158-next(err);
+controllers/tableController.js-159-}
+controllers/tableController.js-160-}
+controllers/tableController.js-161-
+controllers/tableController.js-162-module.exports = {
+controllers/tableController.js-163-showTableReservation,
+controllers/tableController.js-164-createGridLayout,
+controllers/tableController.js-165-simulateTableState,
+controllers/tableController.js-166-acknowledgeTableAction,
+controllers/tableController.js:167:ingestCvTelemetry,
+controllers/tableController.js-168-};
+--
+routes/tableRouter.js-1-const express = require("express");
+routes/tableRouter.js-2-const router = express.Router();
+routes/tableRouter.js-3-const { requireRole } = require("../middleware/authMiddleware");
+routes/tableRouter.js-4-const tableController = require("../controllers/tableController");
+routes/tableRouter.js-5-
+routes/tableRouter.js-6-const floorAccess = requireRole("admin", "manager", "staff");
+routes/tableRouter.js-7-const layoutAdminOnly = requireRole("admin");
+routes/tableRouter.js-8-
+routes/tableRouter.js-9-router.get("/tableReservation", floorAccess, tableController.showTableReservation);
+routes/tableRouter.js-10-router.post("/tableReservation/layout", layoutAdminOnly, tableController.createGridLayout);
+routes/tableRouter.js-11-router.post("/tableReservation/:id/simulate", floorAccess, tableController.simulateTableState);
+routes/tableRouter.js-12-router.post("/tableReservation/:id/acknowledge", floorAccess, tableController.acknowledgeTableAction);
+routes/tableRouter.js:13:router.post("/api/cv/table-telemetry", tableController.ingestCvTelemetry);
+routes/tableRouter.js-14-
+routes/tableRouter.js-15-module.exports = router;
+
+
+Verify exact column names on table_occupancy_sessions and floor_tables
+Step 4 · Check table_occupancy_sessions columns
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "\d public.table_occupancy_sessions" -c "\d public.floor_tables"'
+                                          Table "public.table_occupancy_sessions"
+      Column      |           Type           | Collation | Nullable |                       Default                        
+------------------+--------------------------+-----------+----------+------------------------------------------------------
+ id               | integer                  |           | not null | nextval('table_occupancy_sessions_id_seq'::regclass)
+ table_id         | integer                  |           | not null | 
+ started_at       | timestamp with time zone |           | not null | 
+ ended_at         | timestamp with time zone |           |          | 
+ duration_seconds | integer                  |           |          | 
+ peak_guests      | integer                  |           | not null | 1
+ waiter_served_at | timestamp with time zone |           |          | 
+ cleaned_at       | timestamp with time zone |           |          | 
+Indexes:
+    "table_occupancy_sessions_pkey" PRIMARY KEY, btree (id)
+    "idx_table_sessions_started" btree (started_at DESC)
+Foreign-key constraints:
+    "table_occupancy_sessions_table_id_fkey" FOREIGN KEY (table_id) REFERENCES floor_tables(id) ON DELETE CASCADE
+
+                                                  Table "public.floor_tables"
+         Column         |           Type           | Collation | Nullable |                       Default                       
+------------------------+--------------------------+-----------+----------+-----------------------------------------------------
+ id                     | integer                  |           | not null | nextval('floor_tables_id_seq'::regclass)
+ table_code             | character varying(32)    |           | not null | 
+ display_name           | character varying(64)    |           | not null | 
+ grid_row               | integer                  |           | not null | 1
+ grid_col               | integer                  |           | not null | 1
+ layout_rows            | integer                  |           | not null | 2
+ layout_cols            | integer                  |           | not null | 3
+ capacity               | integer                  |           | not null | 4
+ status                 | character varying(24)    |           | not null | 'FREE'::character varying
+ occupant_count         | integer                  |           | not null | 0
+ seated_at              | timestamp with time zone |           |          | 
+ waiter_acknowledged_at | timestamp with time zone |           |          | 
+ needs_cleaning_since   | timestamp with time zone |           |          | 
+ camera_source          | character varying(255)   |           |          | 'virtual-cam-1'::character varying
+ camera_zone            | jsonb                    |           |          | '{"h": 0.25, "w": 0.25, "x": 0.1, "y": 0.1}'::jsonb
+ updated_at             | timestamp with time zone |           | not null | now()
+Indexes:
+    "floor_tables_pkey" PRIMARY KEY, btree (id)
+    "floor_tables_table_code_key" UNIQUE CONSTRAINT, btree (table_code)
+Check constraints:
+    "floor_tables_status_check" CHECK (status::text = ANY (ARRAY['FREE'::character varying, 'OCCUPIED'::character varying, 'NEEDS_CLEANING'::character varying]::text[]))
+Referenced by:
+    TABLE "table_alerts" CONSTRAINT "table_alerts_table_id_fkey" FOREIGN KEY (table_id) REFERENCES floor_tables(id) ON DELETE CASCADE
+    TABLE "table_occupancy_sessions" CONSTRAINT "table_occupancy_sessions_table_id_fkey" FOREIGN KEY (table_id) REFERENCES floor_tables(id) ON DELETE CASCADE
+
+
+Check how tableModel.js manages sessions and alerts
+Step 5 · Inspect setTableState
+full code appear
+
+Add validation and stale/max-session auto-close in controllers/tableController.js
+Step 6 · Update ingestCvTelemetry
+Invalid occupantCount (such as -1, 1.5, or 999) returns HTTP 400, and any open session older than CV_MAX_SESSION_MINUTES or idle past CV_STALE_MINUTES closes cleanly before applying the new telemetry.

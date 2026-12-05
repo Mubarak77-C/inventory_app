@@ -1397,3 +1397,12 @@ full code appear
 Add validation and stale/max-session auto-close in controllers/tableController.js
 Step 6 · Update ingestCvTelemetry
 Invalid occupantCount (such as -1, 1.5, or 999) returns HTTP 400, and any open session older than CV_MAX_SESSION_MINUTES or idle past CV_STALE_MINUTES closes cleanly before applying the new telemetry.
+
+
+####
+Add max-duration and inactivity auto-close inside evaluateTimersAndAlerts (models/tableModel.js)
+Step 1 · Auto-close stale & runaway sessions
+
+Any table left OCCUPIED past CV_MAX_SESSION_MINUTES or idle past CV_STALE_MINUTES automatically closes its open session (ended_at and duration_seconds populated), clears open alerts, and returns to FREE on the next timer tick.
+
+2.Enforce strict integer bounds and stale-session check in controllers/tableController.js:Step 2 · Harden ingestCvTelemetry.Ensure pool and crypto are imported at the top of controllers/tableController.js, then tighten ingestCvTelemetry:

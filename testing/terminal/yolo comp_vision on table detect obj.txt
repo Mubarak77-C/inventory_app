@@ -1471,3 +1471,27 @@ docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_
  38 |       38 | 2026-12-05 07:28:04.541+00 |                              |           1
  35 |       38 | 2026-12-04 18:12:35.594+00 | 2026-12-05 06:19:25.75308+00 |           2
 (2 rows)
+
+##
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "x-cv-secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T2","occupantCount":1}' && echo ""
+{"ok":true,"table":{"id":38,"table_code":"T2","display_name":"Table 2","grid_row":1,"grid_col":2,"layout_rows":3,"layout_cols":4,"capacity":8,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-05T07:28:04.541Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.333,"w":0.25,"x":0.212,"y":0},"updated_at":"2026-12-05T07:42:03.295Z"}}
+
+Check if session 38 auto-closes (if CV_STALE_MINUTES=1 is set and the server/timer loop is running
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT table_code, status, occupant_count, seated_at FROM public.floor_tables WHERE table_code = '\''T2'\'';" -c "SELECT id, started_at, ended_at, duration_seconds FROM public.table_occupancy_sessions WHERE id = 38;"'
+ table_code |  status  | occupant_count |         seated_at          
+------------+----------+----------------+----------------------------
+ T2         | OCCUPIED |              1 | 2026-12-05 07:28:04.541+00
+(1 row)
+
+ id |         started_at         | ended_at | duration_seconds 
+----+----------------------------+----------+------------------
+ 38 | 2026-12-05 07:28:04.541+00 |          |                 
+(1 row)
+
+Once the stale threshold triggers, T2 returns to FREE (occupant_count = 0) and session 38 gets a non-null ended_at and duration_seconds.

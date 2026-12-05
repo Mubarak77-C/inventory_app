@@ -1495,3 +1495,28 @@ docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_
 (1 row)
 
 Once the stale threshold triggers, T2 returns to FREE (occupant_count = 0) and session 38 gets a non-null ended_at and duration_seconds.
+
+. Do You Need to Train a Custom CCTV Model for ~90%+ Accuracy?
+Do You Need to Train a Custom CCTV Model for ~90%+ Accuracy?
+
+No—not at first, and often not even for high accuracy if your camera angle, lighting, and table zones are well-tuned. Pretrained yolov8n.pt already knows how to detect person (class=0) across standard viewpoints. In a restaurant CCTV setup, most misses or false counts come from geometry, occlusion, and zone boundaries rather than YOLO failing to recognize what a human is:
+
+    When pretrained yolov8n.pt (plus zone & debounce tuning) is enough: Clear elevated/overhead or angled cafe views where heads/shoulders/torsos are visible, zones match table footprints accurately, and --conf + --debounce-sec filter out 1-frame flickers.
+
+    When fine-tuning a custom model helps: Steep top-down/bird's-eye angles (where people look like small circles/hats), heavy table/chair occlusion, dim/glare CCTV lighting, or wanting custom classes (like seated vs. standing staff or empty vs. occupied tables) where generic COCO person boxes struggle.
+
+    Realistic expectation: Even trained vision systems rarely hit 100% in messy real-world CCTV (crowds passing between tables, leaning over, bags/jackets on chairs), so pairing good detection + zone geometry + temporal debounce + backend state/session guardrails is what makes the system reliable in production.
+
+3. How Model Training Works Under the Hood (and How We Can Do It Together)
+
+When you are ready to fine-tune YOLO on your own overhead/CCTV restaurant frames, you don't start from blank random weights—you do transfer learning starting from pretrained weights (like yolov8n.pt or a newer Ultralytics detector):
+
+    Dataset & Labels (images/ + labels/*.txt + data.yaml): You extract frames from your restaurant CCTV/overhead clips, draw bounding boxes around target objects (such as person), and save normalized YOLO labels (class_id x_center y_center width height) along with a data.yaml pointing to train and val sets.
+
+    Forward Pass: A batch of images is resized (e.g., 640x640), optionally augmented (flip, scale, color/HSV shift, mosaic), and passed through the backbone (extracts visual features from edges/textures up to body shapes), neck (merges multi-scale features so small/distant people aren't missed), and head (predicts bounding boxes, objectness/class scores, and distribution/classification logits).
+
+    Loss Calculation: The model compares its predictions against your ground-truth boxes using loss functions—typically box regression loss (how tightly the predicted box overlaps the true box, e.g., CIoU/DFL) and classification loss (how confident it is in the right class).
+
+    Backpropagation & Optimizer Step: PyTorch computes gradients of the loss with respect to model weights via backpropagation and updates weights (e.g., using AdamW/SGD with learning-rate warmup and cosine decay) to shrink the error over each epoch (one full pass over the training set).
+
+    Validation & Best Checkpoint (best.pt): After each epoch, YOLO runs on your validation images and tracks metrics like Precision, Recall, and mAP50 / mAP50-95, saving the highest-scoring weights as best.pt so you can plug that .pt file straight into cv_worker.py --model path/to/best.pt.

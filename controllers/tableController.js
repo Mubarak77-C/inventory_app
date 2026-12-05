@@ -240,7 +240,7 @@ async function ingestCvTelemetry(req, res, next) {
     }
 
     const tRes = await pool.query(
-      `SELECT id, status, occupant_count, capacity, updated_at
+      `SELECT id, status, occupant_count, capacity, seated_at, updated_at
        FROM public.floor_tables
        WHERE table_code = $1`,
       [normalizedCode],
@@ -249,8 +249,7 @@ async function ingestCvTelemetry(req, res, next) {
       return res.status(404).json({ error: "Table not found." });
     }
 
-    const row = await closeExpiredSessionIfStale(pool, tRes.rows[0]);
-
+    const row = tRes.rows[0];
     let nextStatus = "FREE";
     if (occupantCount > 0) {
       nextStatus = "OCCUPIED";

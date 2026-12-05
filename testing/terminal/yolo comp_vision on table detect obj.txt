@@ -1406,3 +1406,4 @@ Step 1 · Auto-close stale & runaway sessions
 Any table left OCCUPIED past CV_MAX_SESSION_MINUTES or idle past CV_STALE_MINUTES automatically closes its open session (ended_at and duration_seconds populated), clears open alerts, and returns to FREE on the next timer tick.
 
 2.Enforce strict integer bounds and stale-session check in controllers/tableController.js:Step 2 · Harden ingestCvTelemetry.Ensure pool and crypto are imported at the top of controllers/tableController.js, then tighten ingestCvTelemetry:
+Verification: Calling /api/cv/table-telemetry with occupantCount: -1, occupantCount: 2.5, or occupantCount: 999 returns 400, while missing/wrong X-CV-Secret returns 401.

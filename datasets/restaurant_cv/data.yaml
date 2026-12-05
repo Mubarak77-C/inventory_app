@@ -1,0 +1,6 @@
+path: /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/datasets/restaurant_cv
+train: images/train
+val: images/val
+
+names:
+  0: person

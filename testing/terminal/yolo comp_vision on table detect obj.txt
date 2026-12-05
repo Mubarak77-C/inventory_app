@@ -1527,3 +1527,23 @@ first multiple camera work properly if not what to do and how to tackle
 if yes multiple camera detect/obj correctly and does it count properly 
 what if one camera or some went wrong like electricity or glicth how we could handle everything step by step 
 and if many issue possible you think and debug then that also we will need to fix it
+
+##video camera cam research searching clip of restaurant to dataset and yolo fine tuning 
+https://m.youtube.com/watch?v=6kX0K9u3NTQ&pp=ygUbV2ViY2FtIGluIHRoZSBzaG9wcGluZyBtYWxs
+
+and thinking itself edge case for not break system while running clip frame 
+
+What if self service customer is sitting and taking food from counter of food or shop fetching food again sitting on place ,does it count or static or dynamic or double triple count how to manage this edge case
+Suppose in mall cafe food section there sit anywhere
+
+What if it full table not displayed on camera some on webcam hiding few table behind the wall or behind the camera mean some webcam above table which 4chair in one table 2 hidden because webcam installed above it
+
+What if camera not clear on long distance,does it detect edge long corner there table and person 
+
+What if cam get glitch or  black screen on few second does it work proper 
+
+What if a group seated on one table but later due to some reason they shifted to another table ,how it handle mean if seated then it count occupied and when they stand then free status then clean required but what if they shifted to another table 
+
+What if multiple camera like two or three how will work and merge to single count rather than duplicate or wrong count 
+
+https://m.youtube.com/watch?v=vp-pIE3FhDw&pp=ygUbV2ViY2FtIGluIHRoZSBzaG9wcGluZyBtYWxs

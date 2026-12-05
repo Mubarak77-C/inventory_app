@@ -1520,3 +1520,10 @@ When you are ready to fine-tune YOLO on your own overhead/CCTV restaurant frames
     Backpropagation & Optimizer Step: PyTorch computes gradients of the loss with respect to model weights via backpropagation and updates weights (e.g., using AdamW/SGD with learning-rate warmup and cosine decay) to shrink the error over each epoch (one full pass over the training set).
 
     Validation & Best Checkpoint (best.pt): After each epoch, YOLO runs on your validation images and tracks metrics like Precision, Recall, and mAP50 / mAP50-95, saving the highest-scoring weights as best.pt so you can plug that .pt file straight into cv_worker.py --model path/to/best.pt.
+
+    ## PERSONAL QUESTION FOR HANDLING MULTIPLE CAMERA DETECT WITH POSSIBLITY COUNT AND SAVING PROPER DETECT AND PASSING TO SERVER Dataset
+    does it work for multiple camera with accurate single correct dataset pass rather than two camera send with double count or many etc incident 
+first multiple camera work properly if not what to do and how to tackle 
+if yes multiple camera detect/obj correctly and does it count properly 
+what if one camera or some went wrong like electricity or glicth how we could handle everything step by step 
+and if many issue possible you think and debug then that also we will need to fix it

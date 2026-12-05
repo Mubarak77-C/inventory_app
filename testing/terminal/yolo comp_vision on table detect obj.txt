@@ -1458,3 +1458,16 @@ curl -s -o /dev/null -w "Valid count status: %{http_code}\n" -X POST http://loca
   -H "x-cv-secret: $CV_API_SECRET" \
   -d '{"tableCode":"T2","occupantCount":1}'
 Valid count status: 200
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT table_code, status, occupant_count, seated_at FROM public.floor_tables WHERE table_code = '\''T2'\'';" -c "SELECT id, table_id, started_at, ended_at, peak_guests FROM public.table_occupancy_sessions WHERE table_id = (SELECT id FROM public.floor_tables WHERE table_code = '\''T2'\'') ORDER BY id DESC LIMIT 2;"'
+ table_code |  status  | occupant_count |         seated_at          
+------------+----------+----------------+----------------------------
+ T2         | OCCUPIED |              1 | 2026-12-05 07:28:04.541+00
+(1 row)
+
+ id | table_id |         started_at         |           ended_at           | peak_guests 
+----+----------+----------------------------+------------------------------+-------------
+ 38 |       38 | 2026-12-05 07:28:04.541+00 |                              |           1
+ 35 |       38 | 2026-12-04 18:12:35.594+00 | 2026-12-05 06:19:25.75308+00 |           2
+(2 rows)

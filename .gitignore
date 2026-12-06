@@ -13,3 +13,6 @@ gemini-codebase.xml
 *.pt
 __pycache__/
 /temp
+datasets/
+runs/
+*.mp4

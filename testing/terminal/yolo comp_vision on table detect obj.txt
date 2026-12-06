@@ -2614,3 +2614,93 @@ Streaming from ./temp/restaurant_wide.mp4 at ~2.5 FPS (imgsz=640)...
 [SENT] T4 -> 1 people (200)
 [SENT] T2 -> 1 people (200)
 [SENT] T4 -> 2 people (200)
+
+##
+2. Generate One Visual Overlay Image to Verify T1–T6 Zones + Person Dots
+
+Run this script to save /tmp/verify_zones_restaurant_wide.jpg—it draws:
+
+    Green rectangles: Your current T1–T6 zone boundaries from cv_worker.py
+
+    Red boxes + yellow center dots (cx, cy): Every person detected by best.pt, labeled with which zone (T1–T6 or NONE) caught that dot
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+zones = {
+    "T1": {"x": 0.02, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T2": {"x": 0.35, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T3": {"x": 0.68, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T4": {"x": 0.02, "y": 0.52, "w": 0.30, "h": 0.42},
+    "T5": {"x": 0.35, "y": 0.52, "w": 0.30, "h": 0.42},
+    "T6": {"x": 0.68, "y": 0.52, "w": 0.30, "h": 0.42},
+}
+
+cap = cv2.VideoCapture("./temp/restaurant_wide.mp4")
+# Jump ~2 seconds into the clip where T4=2 and T2=1 occurred
+fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+cap.set(cv2.CAP_PROP_POS_FRAMES, int(fps * 2))
+ok, frame = cap.read()
+cap.release()
+assert ok, "Could not read frame"
+
+h, w = frame.shape[:2]
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+res = model.predict(frame, classes=[0], conf=0.35, imgsz=640, verbose=False)[0]
+
+vis = frame.copy()
+# Draw T1-T6 zones in green
+for tcode, z in zones.items():
+'rint("Saved -> /tmp/verify_zones_restaurant_wide.jpg")s)cv2.FONT_HERSHEY_SIMPLEX, 0.55, (0, 255, 255), 2)
+#1 T4 (0.31,0.75) c=0.77
+#2 T4 (0.24,0.69) c=0.50
+Saved -> /tmp/verify_zones_restaurant_wide.jpg
+
+ result unnecessary dot in vacant place dot appear in 12 sec and at end 14sec right blank screen dot green at mall_foodcourt_top.mp4
+##
+Verify What Was Written to PostgreSQL (floor_tables & table_occupancy_sessions
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+curl -s http://localhost:3000/api/tables | head -c 1000 && echo ""
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Page Not Found</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family:
+          system-ui,
+          -apple-system,
+          sans-serif;
+        background-color: #f9fafb;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem;
+      }
+      .card {
+        max-width: 28rem;
+        width: 100%;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        border-radius: 0.75rem;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        padding: 2rem;
+        text-align: center;
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 3rem;
+        height: 3rem;
+        border-rad

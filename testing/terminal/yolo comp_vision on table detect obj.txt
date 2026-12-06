@@ -1967,3 +1967,304 @@ The pipeline works well technically, but real-world accuracy is still low/unprov
     What happened during your 15-epoch run: It did not crash or fail—it completed all 15/15 epochs cleanly and saved best.pt. Epochs 1–8 held mAP50 = 1.0 on those 2 val frames, and then after mosaic augmentation turned off around epoch 9, loss went up on the tiny 8-image training set while best.pt preserved the stronger earlier weights.
 
 Did you get 100% accuracy?", explain: "In our initial 10-frame smoke test using pre-labeled frames, validation hit mAP50 = 1.0, which validated our end-to-end training pipeline—not production accuracy. Real CCTV accuracy requires 150–300+ diverse human-verified frames across angles and lighting, paired with zone geometry, temporal debouncing (--debounce-sec), and backend state guardrails (CV_STALE_MINUTES, CV_MAX_SESSION_MINUTES) so single-frame detector jitter never corrupts table state."
+
+##  STARTING SECOND VIDEO AS MALL FOODCOURT TOP CLIP 14 SEC CLIP WITH ~1 FRAME PER SEC mall_0000.jpg... without touching your existing frame_*.jpg files:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+
+video_path = "./temp/mall_foodcourt_top.mp4"
+cap = cv2.VideoCapture(video_path)
+assert cap.isOpened(), f"Cannot open {video_path}"
+
+ls -1 datasets/restaurant_cv/images/train datasets/restaurant_cv/images/valtxt")
+Saved 15 frames from ./temp/mall_foodcourt_top.mp4
+datasets/restaurant_cv/images/train:
+frame_0001.jpg
+frame_0002.jpg
+frame_0003.jpg
+frame_0004.jpg
+frame_0006.jpg
+frame_0007.jpg
+frame_0008.jpg
+frame_0009.jpg
+mall_0001.jpg
+mall_0002.jpg
+mall_0003.jpg
+mall_0004.jpg
+mall_0006.jpg
+mall_0007.jpg
+mall_0008.jpg
+mall_0009.jpg
+mall_0011.jpg
+mall_0012.jpg
+mall_0013.jpg
+mall_0014.jpg
+
+datasets/restaurant_cv/images/val:
+frame_0000.jpg
+frame_0005.jpg
+mall_0000.jpg
+mall_0005.jpg
+mall_0010.jpg
+
+
+Step 2: Generate Draft Pre-Labels & Visual Previews for the New mall_* Frames
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+mkdir -p /tmp/mall_prelabels && \
+.venv_cv/bin/python -c '
+import glob, os, cv2
+from ultralytics import YOLO
+
+model = YOLO("yolov8n.pt")
+img_paths = sorted(glob.glob("datasets/restaurant_cv/images/*/mall_*.jpg"))
+
+for img_path in img_paths:
+    split = os.path.basename(os.path.dirname(img_path))
+    stem = os.path.splitext(os.path.basename(img_path))[0]
+    lbl_path = os.path.join("datasets/restaurant_cv/labels", split, f"{stem}.txt")
+
+    results = model.predict(source=img_path, classes=[0], conf=0.35, imgsz=640, verbose=False)
+    lines = []
+    for r in results:
+        if r.boxes is not None and len(r.boxes) > 0:
+            for xywhn in r.boxes.xywhn.cpu().numpy():
+                xc, yc, w, h = xywhn
+                lines.append(f"0 {xc:.6f} {yc:.6f} {w:.6f} {h:.6f}")
+
+'   print(f"{split}/{stem}.jpg -> {len(lines)} person boxes")_{stem}.jpg"), results[0].plot())
+train/mall_0001.jpg -> 1 person boxes
+train/mall_0002.jpg -> 1 person boxes
+train/mall_0003.jpg -> 0 person boxes
+train/mall_0004.jpg -> 1 person boxes
+train/mall_0006.jpg -> 1 person boxes
+train/mall_0007.jpg -> 0 person boxes
+train/mall_0008.jpg -> 0 person boxes
+train/mall_0009.jpg -> 0 person boxes
+train/mall_0011.jpg -> 4 person boxes
+train/mall_0012.jpg -> 4 person boxes
+train/mall_0013.jpg -> 4 person boxes
+train/mall_0014.jpg -> 6 person boxes
+val/mall_0000.jpg -> 0 person boxes
+val/mall_0005.jpg -> 1 person boxes
+val/mall_0010.jpg -> 0 person boxes
+
+  #In your snippet, cv2.imwrite(...) got cut off right before the print(...) line, so /tmp/mall_prelabels/ wasn't written yet even though labels/{train,val}/mall_*.txt were written
+
+   cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+wc -l datasets/restaurant_cv/data.yaml && \
+cat -n datasets/restaurant_cv/data.yaml && \
+mkdir -p /tmp/mall_prelabels && \
+.venv_cv/bin/python -c '
+import glob, os, cv2
+from ultralytics import YOLO
+
+model = YOLO("yolov8n.pt")
+for img_path in sorted(glob.glob("datasets/restaurant_cv/images/*/mall_*.jpg")):
+    split = os.path.basename(os.path.dirname(img_path))
+    stem = os.path.splitext(os.path.basename(img_path))[0]
+    res = model.predict(source=img_path, classes=[0], conf=0.35, imgsz=640, verbose=False)[0]
+    cv2.imwrite(os.path.join("/tmp/mall_prelabels", f"{split}_{stem}.jpg"), res.plot())
+print("Saved mall prelabel previews to /tmp/mall_prelabels")
+'
+6 datasets/restaurant_cv/data.yaml
+     1  path: /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/datasets/restaurant_cv
+     2  train: images/train
+     3  val: images/val
+     4
+     5  names:
+     6    0: person
+Saved mall prelabel previews to /tmp/mall_prelabels
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c "from ultralytics import YOLO; m = YOLO('yolov8n.pt'); m.val(data='datasets/restaurant_cv/data.yaml', imgsz=640)" && \
+.venv_cv/bin/python -c "from ultralytics import YOLO; m = YOLO('yolov8n.pt'); m.train(data='datasets/restaurant_cv/data.yaml', epochs=20, imgsz=640, batch=4, name='restaurant_cv_v2')"
+Ultralytics 8.4.226 🚀 Python-3.10.12 torch-2.14.1+cpu CPU (Intel Core i3-7020U 2.30GHz)
+YOLOv8n summary (fused): 72 layers, 3,151,904 parameters, 0 gradients, 8.7 GFLOPs
+val: Fast image access ✅ (ping: 0.0±0.0 ms, read: 1814.4±1546.5 MB/s, size: 262.7 KB)
+val: Scanning /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/datase…: 100% ━━━━━━━━━━━━ 5/5 462.8it/s 0.0s
+val: New cache created: /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/datasets/restaurant_cv/labels/val.cache
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 1.8it/s 0.5s
+                   all          5          5      0.969          1          1      0.946
+                person          3          5      0.969          1          1      0.946
+Speed: 2.2ms preprocess, 78.4ms inference, 0.0ms loss, 16.0ms postprocess per image
+Results saved to /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/val-5
+New https://pypi.org/project/ultralytics/8.4.228 available 😃 Update with 'pip install -U ultralytics'
+Ultralytics 8.4.226 🚀 Python-3.10.12 torch-2.14.1+cpu CPU (Intel Core i3-7020U 2.30GHz)
+engine/trainer: agnostic_nms=False, amp=True, angle=1.0, augment=False, auto_augment=randaugment, batch=4, bgr=0.0, box=7.5, cache=False, cfg=None, channels_last=None, classes=None, close_mosaic=10, cls=0.5, cls_pw=0.0, cls_remap=True, compile=False, conf=None, copy_paste=0.0, copy_paste_mode=flip, cos_lr=False, cutmix=0.0, data=datasets/restaurant_cv/data.yaml, degrees=0.0, deterministic=True, device=, dfl=1.5, dgrad=0.5, dis=6.0, distill_model=None, dlam=1.0, dlog=1.0, dnn=False, dropout=0.0, dynamic=False, embed=None, epochs=20, erasing=0.4, exist_ok=False, fliplr=0.5, flipud=0.0, format=torchscript, fraction=1.0, freeze=None, hsv_h=0.015, hsv_s=0.7, hsv_v=0.4, imgsz=640, iou=None, kobj=1.0, line_width=None, lr0=0.01, lrf=0.01, mask_ratio=4, max_det=300, mixup=0.0, mode=train, model=yolov8n.pt, momentum=0.937, mosaic=1.0, multi_scale=0.0, name=restaurant_cv_v2, nbs=64, nms=None, opset=None, optimize=False, optimizer=auto, overlap_mask=True, patience=100, perspective=0.0, plots=True, pose=12.0, pretrained=True, profile=False, project=None, quantize=None, rect=False, resume=False, retina_masks=False, rle=1.0, save=True, save_conf=False, save_crop=False, save_dir=/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/restaurant_cv_v2, save_frames=False, save_json=False, save_period=-1, save_txt=False, scale=0.5, seed=0, shear=0.0, show=False, show_boxes=True, show_conf=True, show_labels=True, simplify=True, single_cls=False, source=None, split=val, stream_buffer=False, task=detect, tile=False, tile_overlap=0.2, time=None, tracker=tracktrack.yaml, translate=0.1, val=True, verbose=True, vid_stride=1, visualize=False, warmup_bias_lr=0.1, warmup_epochs=3.0, warmup_momentum=0.8, weight_decay=0.0005, workers=8, workspace=None
+Overriding model.yaml nc=80 with nc=1
+
+                   from  n    params  module                                       arguments                     
+  0                  -1  1       464  ultralytics.nn.modules.conv.Conv             [3, 16, 3, 2]                 
+  1                  -1  1      4672  ultralytics.nn.modules.conv.Conv             [16, 32, 3, 2]                
+  2                  -1  1      7360  ultralytics.nn.modules.block.C2f             [32, 32, 1, True]             
+  3                  -1  1     18560  ultralytics.nn.modules.conv.Conv             [32, 64, 3, 2]                
+  4                  -1  2     49664  ultralytics.nn.modules.block.C2f             [64, 64, 2, True]             
+  5                  -1  1     73984  ultralytics.nn.modules.conv.Conv             [64, 128, 3, 2]               
+  6                  -1  2    197632  ultralytics.nn.modules.block.C2f             [128, 128, 2, True]           
+  7                  -1  1    295424  ultralytics.nn.modules.conv.Conv             [128, 256, 3, 2]              
+  8                  -1  1    460288  ultralytics.nn.modules.block.C2f             [256, 256, 1, True]           
+  9                  -1  1    164608  ultralytics.nn.modules.block.SPPF            [256, 256, 5]                 
+ 10                  -1  1         0  torch.nn.modules.upsampling.Upsample         [None, 2, 'nearest']          
+ 11             [-1, 6]  1         0  ultralytics.nn.modules.conv.Concat           [1]                           
+ 12                  -1  1    148224  ultralytics.nn.modules.block.C2f             [384, 128, 1]                 
+ 13                  -1  1         0  torch.nn.modules.upsampling.Upsample         [None, 2, 'nearest']          
+ 14             [-1, 4]  1         0  ultralytics.nn.modules.conv.Concat           [1]                           
+ 15                  -1  1     37248  ultralytics.nn.modules.block.C2f             [192, 64, 1]                  
+ 16                  -1  1     36992  ultralytics.nn.modules.conv.Conv             [64, 64, 3, 2]                
+ 17            [-1, 12]  1         0  ultralytics.nn.modules.conv.Concat           [1]                           
+ 18                  -1  1    123648  ultralytics.nn.modules.block.C2f             [192, 128, 1]                 
+ 19                  -1  1    147712  ultralytics.nn.modules.conv.Conv             [128, 128, 3, 2]              
+ 20             [-1, 9]  1         0  ultralytics.nn.modules.conv.Concat           [1]                           
+ 21                  -1  1    493056  ultralytics.nn.modules.block.C2f             [384, 256, 1]                 
+ 22        [15, 18, 21]  1    751507  ultralytics.nn.modules.head.Detect           [1, 16, None, [64, 128, 256]] 
+Model summary: 129 layers, 3,011,043 parameters, 3,011,027 gradients, 8.2 GFLOPs
+
+Remapped 1/1 cls head rows from pretrained weights by class name
+Transferred 355/355 items from pretrained weights
+Freezing layer 'model.22.dfl.conv.weight'
+train: Fast image access ✅ (ping: 0.0±0.0 ms, read: 2298.2±1218.0 MB/s, size: 265.4 KB)
+train: Scanning /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/dat…: 100% ━━━━━━━━━━━━ 20/20 1.2Kit/s 0.0s
+train: New cache created: /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/datasets/restaurant_cv/labels/train.cache
+val: Fast image access ✅ (ping: 0.0±0.0 ms, read: 2566.9±469.9 MB/s, size: 262.7 KB)
+val: Scanning /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/dataset…: 100% ━━━━━━━━━━━━ 5/5 1.0Mit/s 0.0s
+optimizer: 'optimizer=auto' found, ignoring 'lr0=0.01' and determining best 'optimizer' and 'lr0' automatically... 
+optimizer: AdamW(lr=0.002, momentum=0.9) with parameter groups 57 weight(decay=0.0), 64 weight(decay=0.0005), 63 bias(decay=0.0)
+Plotting labels to /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/restaurant_cv_v2/labels.jpg... 
+Using 20 train, 5 val images for fraction=1.0 at imgsz=640
+Using 0 dataloader workers
+Logging results to /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/restaurant_cv_v2
+Starting training for 20 epochs...
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       1/20         0G      1.427      1.873      1.159         23        640: 100% ━━━━━━━━━━━━ 5/5 2.1s/it 10.7s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.0it/s 0.5s
+                   all          5          5      0.969          1          1      0.946
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       2/20         0G      1.481      2.027      1.224          7        640: 100% ━━━━━━━━━━━━ 5/5 1.9s/it 9.7s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.969          1          1      0.946
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       3/20         0G      1.541      2.221      1.204         23        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.9s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5      0.969          1          1      0.946
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       4/20         0G      2.419      6.777      2.455         25        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.8s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.056        0.2     0.0142    0.00674
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       5/20         0G      3.135      12.78      3.418         11        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 10.0s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5      0.056        0.2     0.0142    0.00674
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       6/20         0G      3.141      9.963      3.363         15        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.9s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.056        0.2     0.0142    0.00674
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       7/20         0G      3.156      9.054      3.065         13        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.9s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5    0.00207        0.2    0.00274   0.000547
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       8/20         0G      3.191      5.556      2.041          9        640: 100% ━━━━━━━━━━━━ 5/5 1.9s/it 9.6s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5    0.00207        0.2    0.00274   0.000547
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       9/20         0G      2.929      4.978      1.948         19        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 10.0s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5    0.00207        0.2    0.00274   0.000547
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      10/20         0G      3.074      5.001      1.922         12        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.9s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 1.5it/s 0.7s
+                   all          5          5    0.00203        0.6    0.00292   0.000465
+Closing dataloader mosaic
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      11/20         0G      2.802      3.271      2.091          4        640: 100% ━━━━━━━━━━━━ 5/5 2.1s/it 10.4s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.0it/s 0.5s
+                   all          5          5    0.00203        0.6    0.00292   0.000465
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      12/20         0G      2.667      3.399      2.032          7        640: 100% ━━━━━━━━━━━━ 5/5 2.3s/it 11.3s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5    0.00203        0.6    0.00292   0.000465
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      13/20         0G      2.603      3.047      1.908         12        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.8s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5    0.00333          1     0.0106    0.00362
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      14/20         0G      2.155      2.601      1.802          7        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.8s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5    0.00333          1     0.0106    0.00362
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      15/20         0G       2.08      2.763      1.629         15        640: 100% ━━━━━━━━━━━━ 5/5 2.1s/it 10.6s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5    0.00333          1     0.0106    0.00362
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      16/20         0G      2.368      2.776      1.794         10        640: 100% ━━━━━━━━━━━━ 5/5 2.1s/it 10.3s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 1.9it/s 0.5s
+                   all          5          5    0.00333          1     0.0106    0.00362
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      17/20         0G      2.101      2.484      1.674          8        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.8s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5     0.0556        0.2     0.0403     0.0225
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      18/20         0G      1.837      2.189      1.682          5        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 10.0s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5     0.0556        0.2     0.0403     0.0225
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      19/20         0G      1.994      2.219      1.653          6        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.9s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5     0.0556        0.2     0.0403     0.0225
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      20/20         0G      1.937      2.365      1.647          5        640: 100% ━━━━━━━━━━━━ 5/5 2.0s/it 9.8s
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.127      0.552      0.118     0.0523
+
+20 epochs completed in 0.061 hours.
+Optimizer stripped from /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/restaurant_cv_v2/weights/last.pt, 6.5MB
+Optimizer stripped from /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/restaurant_cv_v2/weights/best.pt, 6.5MB
+
+Validating /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/restaurant_cv_v2/weights/best.pt...
+Ultralytics 8.4.226 🚀 Python-3.10.12 torch-2.14.1+cpu CPU (Intel Core i3-7020U 2.30GHz)
+Model summary (fused): 73 layers, 3,132,707 parameters, 0 gradients, 8.6 GFLOPs
+                 Class     Images  Instances      Box(P          R      mAP50  mAP50-95): 100% ━━━━━━━━━━━━ 1/1 2.4it/s 0.4s
+                   all          5          5      0.969          1          1      0.946
+Speed: 0.7ms preprocess, 70.5ms inference, 0.0ms loss, 1.4ms postprocess per image
+Results saved to /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/restaurant_cv_v2
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+img_path = "datasets/restaurant_cv/images/val/mall_0005.jpg"
+base_m = YOLO("yolov8n.pt")
+v2_m = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+
+r_base = base_m.predict(img_path, classes=[0], conf=0.35, imgsz=640, verbose=False)[0]
+r_v2 = v2_m.predict(img_path, classes=[0], conf=0.35, imgsz=640, verbose=False)[0]
+
+print(f"yolov8n.pt boxes on mall_0005: {len(r_base.boxes)}")
+print(f"v2 best.pt boxes on mall_0005: {len(r_v2.boxes)}")
+cv2.imwrite("/tmp/mall_v2_vs_base.jpg", cv2.hconcat([r_base.plot(), r_v2.plot()]))
+'
+yolov8n.pt boxes on mall_0005: 1
+v2 best.pt boxes on mall_0005: 1

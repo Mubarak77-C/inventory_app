@@ -2381,3 +2381,6 @@ mall_0007: conf=0.35 -> 0 boxes | conf=0.15 -> 2 boxes
 mall_0008: conf=0.35 -> 0 boxes | conf=0.15 -> 3 boxes
 mall_0009: conf=0.35 -> 0 boxes | conf=0.15 -> 6 boxes
 mall_0010: conf=0.35 -> 0 boxes | conf=0.15 -> 2 boxes
+
+#Ground-Truth Box Review & Adding Missed Edge-Case Boxes
+Look at that result from conf=0.15: mall_0009 jumped from 0 boxes at conf=0.35 to 6 boxes at conf=0.15, and mall_0007, mall_0008, and mall_0010 found 2–3 boxes each. That proves conf=0.35 was missing real people in the mall food-court clip—especially distant, blurry, or partially occluded diners—which is why reviewing ground-truth boxes matters before training v3

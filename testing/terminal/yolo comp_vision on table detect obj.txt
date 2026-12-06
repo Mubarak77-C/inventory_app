@@ -2549,3 +2549,46 @@ for path in [
   #4: conf=0.54 center=(0.331, 0.524) size=(0.027x0.205)
   #5: conf=0.50 center=(0.269, 0.859) size=(0.078x0.281)
   #6: conf=0.37 center=(0.784, 0.420) size=(0.018x0.114)
+
+
+##
+  ##Step 1: Test v2/weights/best.pt Against cv_worker.py's Zone Logic in Dry-Run Mode (Zero Network/DB Calls)
+
+Before sending any POST requests to /api/cv/table-telemetry, run a dry-run script using cv_worker.py's exact zones and count_people_in_zone logic on a few frames (and optionally across your video clip) to see which table code (T1–T6) each box center maps to:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+# Reuse count_people_in_zone from cv_worker.py
+from cv_worker import count_people_in_zone
+
+zones = {
+    "T1": {"x": 0.02, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T2": {"x": 0.35, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T3": {"x": 0.68, "y": 0.05, "w": 0.30, "h": 0.42},
+    "T4": {"x": 0.02, "y": 0.52, "w": 0.30, "h": 0.42},
+    "T5": {"x": 0.35, "y": 0.52, "w": 0.30, "h": 0.42},
+    "T6": {"x": 0.68, "y": 0.52, "w": 0.30, "h": 0.42},
+}
+
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+for img_path in [
+    "datasets/restaurant_cv/images/val/frame_0000.jpg",
+'   print(f"{img_path} -> total_boxes={len(boxes)} | zone_counts={counts}")ms()}xes) > 0 else []
+datasets/restaurant_cv/images/val/frame_0000.jpg -> total_boxes=2 | zone_counts={'T1': 0, 'T2': 0, 'T3': 0, 'T4': 2, 'T5': 0, 'T6': 0}
+datasets/restaurant_cv/images/val/mall_0005.jpg -> total_boxes=1 | zone_counts={'T1': 0, 'T2': 0, 'T3': 1, 'T4': 0, 'T5': 0,'T6': 0}
+datasets/restaurant_cv/images/train/mall_0014.jpg -> total_boxes=6 | zone_counts={'T1': 1, 'T2': 0, 'T3': 1, 'T4': 3, 'T5': 0, 'T6': 0}
+
+Step 2: How to Verify the Live End-to-End Pipeline When Ready
+
+When you want to verify the full live loop (cv_worker.py → Express /api/cv/table-telemetry → PostgreSQL floor_tables & table_occupancy_sessions), run cv_worker.py pointed at your best.pt weights and a test video with --debounce-sec 1 (faster feedback during testing than 3.0s)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python cv_worker.py \
+  --source ./temp/restaurant_wide.mp4 \
+  --model runs/detect/restaurant_cv_v2/weights/best.pt \
+  --imgsz 640 \
+  --conf 0.35 \
+  --debounce-sec 1.0
+Missing CV_API_SECRET. Set in .env/environment or pass --secret.

@@ -2848,3 +2848,96 @@ Streaming from ./temp/mall_foodcourt_top.mp4 at ~2.5 FPS (imgsz=640)...
 [SENT] T4 -> 2 people (200)
 [SENT] T1 -> 1 people (200)
 [SENT] T4 -> 3 people (200)
+
+##
+Step 1: Check restaurant_cv_v2 Training Curves & Metrics (results.csv)
+
+Run this command to print the epoch-by-epoch losses (box_loss, cls_loss, dfl_loss) and validation metrics (Precision, Recall, mAP50, mAP50-95) from runs/detect/restaurant_cv_v2/results.csv
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import csv, glob
+
+files = sorted(glob.glob("runs/detect/restaurant_cv_v2*/results.csv"))
+assert files, "No results.csv found under runs/detect/restaurant_cv_v2*"
+path = files[-1]
+'   print(f"ep={ep:>2} | box={b_loss} cls={c_loss} dfl={d_loss} | P={p} R={rec} mAP50={m50} mAP50-95={m50_95}")
+Reading: runs/detect/restaurant_cv_v2/results.csv
+Total epochs logged: 20
+ep= 1 | box=1.4268 cls=1.87289 dfl=1.15881 | P=0.96927 R=1 mAP50=1 mAP50-95=0.94587
+ep= 2 | box=1.48122 cls=2.02709 dfl=1.22393 | P=0.96927 R=1 mAP50=1 mAP50-95=0.94587
+ep= 3 | box=1.54124 cls=2.22052 dfl=1.20374 | P=0.96927 R=1 mAP50=1 mAP50-95=0.94587
+ep= 4 | box=2.4189 cls=6.77739 dfl=2.45512 | P=0.05604 R=0.2 mAP50=0.01423 mAP50-95=0.00674
+ep= 5 | box=3.13456 cls=12.7836 dfl=3.41831 | P=0.05604 R=0.2 mAP50=0.01423 mAP50-95=0.00674
+ep= 6 | box=3.14103 cls=9.96307 dfl=3.36345 | P=0.05604 R=0.2 mAP50=0.01423 mAP50-95=0.00674
+ep= 7 | box=3.15568 cls=9.05366 dfl=3.06459 | P=0.00207 R=0.2 mAP50=0.00274 mAP50-95=0.00055
+ep= 8 | box=3.19141 cls=5.5556 dfl=2.04082 | P=0.00207 R=0.2 mAP50=0.00274 mAP50-95=0.00055
+ep= 9 | box=2.92949 cls=4.9785 dfl=1.94784 | P=0.00207 R=0.2 mAP50=0.00274 mAP50-95=0.00055
+ep=10 | box=3.07401 cls=5.00123 dfl=1.92176 | P=0.00203 R=0.6 mAP50=0.00292 mAP50-95=0.00047
+ep=11 | box=2.8023 cls=3.27053 dfl=2.09142 | P=0.00203 R=0.6 mAP50=0.00292 mAP50-95=0.00047
+ep=12 | box=2.66694 cls=3.39875 dfl=2.03189 | P=0.00203 R=0.6 mAP50=0.00292 mAP50-95=0.00047
+ep=13 | box=2.60324 cls=3.04678 dfl=1.90765 | P=0.00333 R=1 mAP50=0.01059 mAP50-95=0.00362
+ep=14 | box=2.15461 cls=2.6007 dfl=1.80176 | P=0.00333 R=1 mAP50=0.01059 mAP50-95=0.00362
+ep=15 | box=2.08026 cls=2.76258 dfl=1.62869 | P=0.00333 R=1 mAP50=0.01059 mAP50-95=0.00362
+ep=16 | box=2.36787 cls=2.77596 dfl=1.79412 | P=0.00333 R=1 mAP50=0.01059 mAP50-95=0.00362
+ep=17 | box=2.10136 cls=2.48435 dfl=1.67397 | P=0.05556 R=0.2 mAP50=0.04026 mAP50-95=0.02251
+ep=18 | box=1.83729 cls=2.1894 dfl=1.68194 | P=0.05556 R=0.2 mAP50=0.04026 mAP50-95=0.02251
+ep=19 | box=1.99445 cls=2.21865 dfl=1.65253 | P=0.05556 R=0.2 mAP50=0.04026 mAP50-95=0.02251
+ep=20 | box=1.93658 cls=2.36492 dfl=1.64659 | P=0.12656 R=0.55231 mAP50=0.11782 mAP50-95=0.05231
+
+Step 2: Audit Current Labels vs. conf=0.15 Candidates on mall_0009 and mall_0014
+
+Next, inspect what currently exists in mall_0009.txt and mall_0014.txt alongside the conf=0.15 candidate boxes so you know exactly which boxes are missing or need checking:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import glob
+from ultralytics import YOLO
+
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+
+for stem in ["mall_0009", "mall_0014"]:
+    img_matches = glob.glob(f"datasets/restaurant_cv/images/*/{stem}.jpg")
+    lbl_matches = glob.glob(f"datasets/restaurant_cv/labels/*/{stem}.txt")
+    print(f"================ {stem} ================")
+    for lp in lbl_matches:
+        with open(lp, encoding="utf-8") as f:
+            lines = [ln.strip() for ln in f if ln.strip()]
+        print(f"Current label file ({lp}): {len(lines)} boxes")
+        for ln in lines:
+            print("  GT:", ln)
+    for ip in img_matches:
+        r = model.predict(ip, classes=[0], conf=0.15, imgsz=640, verbose=False)[0]
+        print(f"Model conf=0.15 detections ({ip}): {len(r.boxes)} boxes")
+        for i, xywhn in enumerate(r.boxes.xywhn.cpu().numpy()):
+            xc, yc, w, h = xywhn
+            c = float(r.boxes.conf[i].cpu().item())
+            print(f"  c15 #{i+1}: conf={c:.2f} -> 0 {xc:.6f} {yc:.6f} {w:.6f} {h:.6f}")
+'
+================ mall_0009 ================
+Current label file (datasets/restaurant_cv/labels/train/mall_0009.txt): 0 boxes
+Model conf=0.15 detections (datasets/restaurant_cv/images/train/mall_0009.jpg): 6 boxes
+  c15 #1: conf=0.27 -> 0 0.177821 0.345968 0.011079 0.066184
+  c15 #2: conf=0.25 -> 0 0.757285 0.397203 0.018565 0.117696
+  c15 #3: conf=0.22 -> 0 0.402488 0.464594 0.027324 0.133517
+  c15 #4: conf=0.22 -> 0 0.143303 0.309388 0.014400 0.058969
+  c15 #5: conf=0.19 -> 0 0.172186 0.340562 0.011775 0.067614
+  c15 #6: conf=0.17 -> 0 0.206015 0.378254 0.014418 0.078083
+================ mall_0014 ================
+Current label file (datasets/restaurant_cv/labels/train/mall_0014.txt): 6 boxes
+  GT: 0 0.309406 0.816376 0.056489 0.273956
+  GT: 0 0.309121 0.524343 0.030352 0.198812
+  GT: 0 0.164202 0.378646 0.016774 0.088251
+  GT: 0 0.331302 0.524061 0.027189 0.205316
+  GT: 0 0.268864 0.858813 0.077778 0.281263
+  GT: 0 0.783713 0.420301 0.018281 0.113676
+Model conf=0.15 detections (datasets/restaurant_cv/images/train/mall_0014.jpg): 10 boxes
+  c15 #1: conf=0.84 -> 0 0.309447 0.816442 0.056528 0.273670
+  c15 #2: conf=0.73 -> 0 0.309568 0.524565 0.030504 0.200105
+  c15 #3: conf=0.57 -> 0 0.164200 0.378755 0.016745 0.088121
+  c15 #4: conf=0.54 -> 0 0.331314 0.524183 0.027226 0.205471
+  c15 #5: conf=0.50 -> 0 0.268642 0.859461 0.078025 0.281079
+  c15 #6: conf=0.37 -> 0 0.783721 0.420439 0.018186 0.113587
+  c15 #7: conf=0.24 -> 0 0.144229 0.378779 0.023627 0.180551
+  c15 #8: conf=0.23 -> 0 0.743693 0.462782 0.030889 0.161280
+  c15 #9: conf=0.23 -> 0 0.377687 0.453003 0.021369 0.122781
+  c15 #10: conf=0.19 -> 0 0.257350 0.815770 0.055422 0.188416

@@ -3004,3 +3004,66 @@ ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$
 our target is seated on table person should detect where not getting this actual result so good result will train more to get accurate,
 hence we are somewhere atleast where i am getting wrong or not so further step will taken based on result
 mall_0009.txt and mall_0014.txt
+
+## 
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+mkdir -p /tmp/label_backups && \
+cp datasets/restaurant_cv/labels/train/mall_0009.txt datasets/restaurant_cv/labels/train/mall_0014.txt /tmp/label_backups/ && \
+.venv_cv/bin/python -c '
+import cv2
+
+def px_to_yolo(x1, y1, x2, y2, w, h):
+    xc = ((x1 + x2) / 2.0) / w
+    yc = ((y1 + y2) / 2.0) / h
+    bw = abs(x2 - x1) / w
+    bh = abs(y2 - y1) / h
+    return f"0 {xc:.6f} {yc:.6f} {bw:.6f} {bh:.6f}"
+
+# mall_0009 (1280x576): verified M2 (person right), M3 (person near counter/table)
+img9 = cv2.imread("datasets/restaurant_cv/images/train/mall_0009.jpg")
+h9, w9 = img9.shape[:2]
+boxes9_px = [
+    (957, 194, 981, 262),  # M2
+    (497, 229, 532, 306),  # M3
+]
+with open("datasets/restaurant_cv/labels/train/mall_0009.txt", "w", encoding="utf-8") as f:
+    for b in boxes9_px:
+        f.write(px_to_yolo(*b, w9, h9) + "\n")
+
+# mall_0014 (1280x576): keep existing 6 GT boxes + add M7 (upper-left person) and M8 (right aisle person)
+with open("/tmp/label_backups/mall_0014.txt", encoding="utf-8") as f:
+    existing14 = [ln.strip() for ln in f if ln.strip()]
+
+img14 = cv2.imread("datasets/restaurant_cv/images/train/mall_0014.jpg")
+h14, w14 = img14.shape[:2]
+extra14_px = [
+    (169, 166, 199, 270),  # M7
+    (932, 220, 971, 313),  # M8
+]
+all14 = existing14 + [px_to_yolo(*b, w14, h14) for b in extra14_px]
+with open("datasets/restaurant_cv/labels/train/mall_0014.txt", "w", encoding="utf-8") as f:
+    for ln in all14:
+        f.write(ln + "\n")
+
+# Render verification images in temp/ showing ONLY the final saved GT boxes in green
+for stem, img, out_name in [
+    ("mall_0009", img9, "temp/verified_mall_0009.jpg"),
+    ("mall_0014", img14, "temp/verified_mall_0014.jpg"),
+]:
+    vis = img.copy()
+    ih, iw = vis.shape[:2]
+    with open(f"datasets/restaurant_cv/labels/train/{stem}.txt", encoding="utf-8") as f:
+        for idx, line in enumerate(f, 1):
+            _, xc, yc, bw, bh = map(float, line.strip().split())
+            x1 = int((xc - bw / 2.0) * iw)
+            y1 = int((yc - bh / 2.0) * ih)
+            x2 = int((xc + bw / 2.0) * iw)
+            y2 = int((yc + bh / 2.0) * ih)
+            cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 255, 0), 2)
+            cv2.putText(vis, f"G{idx}", (x1, max(16, y1 - 4)),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+    cv2.imwrite(out_name, vis)
+
+print("Updated mall_0009.txt (2 boxes) and mall_0014.txt (8 boxes) + saved temp/verified_mall_*.jpg")
+'
+Updated mall_0009.txt (2 boxes) and mall_0014.txt (8 boxes) + saved temp/verified_mall_*.jpg

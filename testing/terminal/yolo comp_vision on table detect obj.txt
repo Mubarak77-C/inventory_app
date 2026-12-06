@@ -2359,3 +2359,25 @@ Label files: 25 | Total boxes: 45 | 0-box files: 6
   0-box: datasets/restaurant_cv/labels/train/mall_0009.txt
   0-box: datasets/restaurant_cv/labels/val/mall_0000.txt
   0-box: datasets/restaurant_cv/labels/val/mall_0010.txt
+
+   cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import glob, os
+from ultralytics import YOLO
+
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+zero_stems = ["mall_0000", "mall_0003", "mall_0007", "mall_0008", "mall_0009", "mall_0010"]
+
+for stem in zero_stems:
+    matches = glob.glob(f"datasets/restaurant_cv/images/*/{stem}.jpg")
+    for img_path in matches:
+        r15 = model.predict(img_path, classes=[0], conf=0.15, imgsz=640, verbose=False)[0]
+        r35 = model.predict(img_path, classes=[0], conf=0.35, imgsz=640, verbose=False)[0]
+        print(f"{stem}: conf=0.35 -> {len(r35.boxes)} boxes | conf=0.15 -> {len(r15.boxes)} boxes")
+'
+mall_0000: conf=0.35 -> 0 boxes | conf=0.15 -> 1 boxes
+mall_0003: conf=0.35 -> 0 boxes | conf=0.15 -> 1 boxes
+mall_0007: conf=0.35 -> 0 boxes | conf=0.15 -> 2 boxes
+mall_0008: conf=0.35 -> 0 boxes | conf=0.15 -> 3 boxes
+mall_0009: conf=0.35 -> 0 boxes | conf=0.15 -> 6 boxes
+mall_0010: conf=0.35 -> 0 boxes | conf=0.15 -> 2 boxes

@@ -2704,3 +2704,76 @@ curl -s http://localhost:3000/api/tables | head -c 1000 && echo ""
         width: 3rem;
         height: 3rem;
         border-rad
+
+        ##
+        cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+grep -rnE "router\.(get|post|put|patch|delete)\(|app\.(get|post|put|patch|delete)\(" . \
+  --exclude-dir=node_modules --exclude-dir=.venv_cv --exclude-dir=datasets --exclude-dir=runs --exclude-dir=.git | head -n 40
+./ai-exports/repomix-output.xml:4668:router.get("/", requireRole("admin", "cashier"), orderController.getOrders);
+./ai-exports/repomix-output.xml:4669:router.post("/", requireRole("admin", "cashier"), orderController.punchOrder);
+./ai-exports/repomix-output.xml:4670:router.patch(
+./ai-exports/repomix-output.xml:4675:router.put(
+./ai-exports/repomix-output.xml:4680:router.post(
+./ai-exports/repomix-output.xml:12612:routes/itemRouter.js-16-router.get("/", itemController.getItemsList);
+./ai-exports/repomix-output.xml:12613:routes/itemRouter.js:17:router.get("/chatbot", itemController.renderChatbotPage);
+./ai-exports/repomix-output.xml:12614:routes/itemRouter.js:18:router.post("/chatbot", itemController.handleChatQuery);
+./ai-exports/repomix-output.xml:12615:routes/itemRouter.js:19:router.post("/chatbot/clear", itemController.clearChat);
+./ai-exports/repomix-output.xml:12616:routes/itemRouter.js-20-router.get("/restock-advisor", itemController.getRestockAdvisorReport);
+./ai-exports/repomix-output.xml:12617:routes/itemRouter.js-21-router.get("/export-pdf", itemController.exportInventoryPDF);
+./ai-exports/repomix-output.xml:12619:routes/itemRouter.js-23-router.post(
+./ai-exports/repomix-output.xml:12625:routes/itemRouter.js-29-router.post("/generate-description", async (req, res) => {
+./ai-exports/repomix-output.xml:19465:router.get("/", requireRole("admin", "cashier"), orderController.getOrders);
+./ai-exports/repomix-output.xml:19466:router.post("/", requireRole("admin", "cashier"), orderController.punchOrder);
+./ai-exports/repomix-output.xml:19468:router.patch(
+./ai-exports/repomix-output.xml:19474:router.put(
+./ai-exports/repomix-output.xml:19479:router.post(
+./ai-exports/repomix-output.xml:27742:routes/itemRouter.js-16-router.get("/", itemController.getItemsList);
+./ai-exports/repomix-output.xml:27743:routes/itemRouter.js:17:router.get("/chatbot", itemController.renderChatbotPage);
+./ai-exports/repomix-output.xml:27744:routes/itemRouter.js:18:router.post("/chatbot", itemController.handleChatQuery);
+./ai-exports/repomix-output.xml:27745:routes/itemRouter.js:19:router.post("/chatbot/clear", itemController.clearChat);
+./ai-exports/repomix-output.xml:27746:routes/itemRouter.js-20-router.get("/restock-advisor", itemController.getRestockAdvisorReport);
+./ai-exports/repomix-output.xml:27747:routes/itemRouter.js-21-router.get("/export-pdf", itemController.exportInventoryPDF);
+./ai-exports/repomix-output.xml:27749:routes/itemRouter.js-23-router.post(
+./ai-exports/repomix-output.xml:27755:routes/itemRouter.js-29-router.post("/generate-description", async (req, res) => {
+./gemini-codebase.xml:4171:router.get("/", requireRole("admin", "cashier"), orderController.getOrders);
+./gemini-codebase.xml:4172:router.post("/", requireRole("admin", "cashier"), orderController.punchOrder);
+./gemini-codebase.xml:4174:router.patch(
+./gemini-codebase.xml:4180:router.put(
+./gemini-codebase.xml:4185:router.post(
+./gemini-codebase.xml:12448:routes/itemRouter.js-16-router.get("/", itemController.getItemsList);
+./gemini-codebase.xml:12449:routes/itemRouter.js:17:router.get("/chatbot", itemController.renderChatbotPage);
+./gemini-codebase.xml:12450:routes/itemRouter.js:18:router.post("/chatbot", itemController.handleChatQuery);
+./gemini-codebase.xml:12451:routes/itemRouter.js:19:router.post("/chatbot/clear", itemController.clearChat);
+./gemini-codebase.xml:12452:routes/itemRouter.js-20-router.get("/restock-advisor", itemController.getRestockAdvisorReport);
+./gemini-codebase.xml:12453:routes/itemRouter.js-21-router.get("/export-pdf", itemController.exportInventoryPDF);
+./gemini-codebase.xml:12455:routes/itemRouter.js-23-router.post(
+./gemini-codebase.xml:12461:routes/itemRouter.js-29-router.post("/generate-description", async (req, res) => {
+./testing/terminal/yolo comp_vision on table detect obj.txt:1237:./routes/tableRouter.js:13:router.post("/api/cv/table-telemetry", tableController.ingestCvTelemetry);
+
+Step 2: Inspect What Happened Around 12s and 14s in restaurant_wide.mp4
+
+Check the exact frames around 12s and 14s in ./temp/restaurant_wide.mp4 (and print frame width/height so you can see where any black border/edge sits):
+
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+cap = cv2.VideoCapture("./temp/restaurant_wide.mp4")
+fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+total_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+print(f"Video: {w}x{h}, fps={fps:.2f}, frames={total_frames}, ~duration={total_frames/fps:.2f}s")
+
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+for sec in [11.5, 12.0, 12.5, 13.5, 14.0]:
+    idx = min(max(0, int(round(fps * sec))), max(0, total_frames - 1))
+    cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+'ap.release()te(f"/tmp/check_t_{sec:.1f}s.jpg", res.plot()) {pts}")erbose=False)[0]
+Video: 1280x576, fps=32.66, frames=148, ~duration=4.53s
+t=11.5s (frame 147): 3 boxes -> ['(0.31,0.74,c=0.77)', '(0.24,0.69,c=0.52)', '(0.43,0.43,c=0.38)']
+t=12.0s (frame 147): 3 boxes -> ['(0.31,0.74,c=0.77)', '(0.24,0.69,c=0.52)', '(0.43,0.43,c=0.38)']
+t=12.5s (frame 147): 3 boxes -> ['(0.31,0.74,c=0.77)', '(0.24,0.69,c=0.52)', '(0.43,0.43,c=0.38)']
+t=13.5s (frame 147): 3 boxes -> ['(0.31,0.74,c=0.77)', '(0.24,0.69,c=0.52)', '(0.43,0.43,c=0.38)']
+t=14.0s (frame 147): 3 boxes -> ['(0.31,0.74,c=0.77)', '(0.24,0.69,c=0.52)', '(0.43,0.43,c=0.38)']

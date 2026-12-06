@@ -3132,3 +3132,82 @@ for split in ["train", "val"]:
   mall_0000   : 0 GT boxes
   mall_0005   : 1 GT boxes
   mall_0010   : 0 GT boxes
+
+  ##
+  cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+mkdir -p temp/mall_candidates && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+stems = [
+    "mall_0001", "mall_0002", "mall_0003", "mall_0004",
+    "mall_0006", "mall_0007", "mall_0008",
+    "mall_0011", "mall_0012", "mall_0013",
+]
+
+for stem in stems:
+    img_path = f"datasets/restaurant_cv/images/train/{stem}.jpg"
+    lbl_path = f"datasets/restaurant_cv/labels/train/{stem}.txt"
+    img = cv2.imread(img_path)
+    if img is None:
+        print(f"Missing {img_path}")
+        continue
+    h, w = img.shape[:2]
+'       print(f"  M{i+1} (conf={c:.2f}): x1={x1}, y1={y1}, x2={x2}, y2={y2}")ath} ===")
+=== mall_0001 (GT=1, M(c>=0.15)=4) -> temp/mall_candidates/compare_mall_0001.jpg ===
+  M1 (conf=0.60): x1=449, y1=337, x2=548, y2=541
+  M2 (conf=0.30): x1=174, y1=161, x2=191, y2=201
+  M3 (conf=0.26): x1=448, y1=340, x2=509, y2=501
+  M4 (conf=0.17): x1=653, y1=281, x2=724, y2=349
+=== mall_0002 (GT=1, M(c>=0.15)=3) -> temp/mall_candidates/compare_mall_0002.jpg ===
+  M1 (conf=0.62): x1=393, y1=292, x2=445, y2=412
+  M2 (conf=0.33): x1=419, y1=323, x2=491, y2=466
+  M3 (conf=0.30): x1=174, y1=161, x2=191, y2=205
+=== mall_0003 (GT=0, M(c>=0.15)=1) -> temp/mall_candidates/compare_mall_0003.jpg ===
+  M1 (conf=0.19): x1=174, y1=160, x2=192, y2=204
+=== mall_0004 (GT=1, M(c>=0.15)=3) -> temp/mall_candidates/compare_mall_0004.jpg ===
+  M1 (conf=0.36): x1=958, y1=192, x2=985, y2=253
+  M2 (conf=0.27): x1=195, y1=169, x2=210, y2=217
+  M3 (conf=0.19): x1=173, y1=160, x2=190, y2=195
+=== mall_0006 (GT=1, M(c>=0.15)=2) -> temp/mall_candidates/compare_mall_0006.jpg ===
+  M1 (conf=0.45): x1=954, y1=180, x2=980, y2=254
+  M2 (conf=0.27): x1=628, y1=256, x2=704, y2=353
+=== mall_0007 (GT=0, M(c>=0.15)=2) -> temp/mall_candidates/compare_mall_0007.jpg ===
+  M1 (conf=0.21): x1=958, y1=189, x2=985, y2=254
+  M2 (conf=0.16): x1=1012, y1=510, x2=1088, y2=575
+=== mall_0008 (GT=0, M(c>=0.15)=3) -> temp/mall_candidates/compare_mall_0008.jpg ===
+  M1 (conf=0.21): x1=225, y1=181, x2=237, y2=212
+  M2 (conf=0.19): x1=953, y1=185, x2=982, y2=258
+  M3 (conf=0.16): x1=173, y1=159, x2=192, y2=193
+=== mall_0011 (GT=4, M(c>=0.15)=8) -> temp/mall_candidates/compare_mall_0011.jpg ===
+  M1 (conf=0.55): x1=428, y1=462, x2=501, y2=575
+  M2 (conf=0.48): x1=413, y1=249, x2=450, y2=345
+  M3 (conf=0.37): x1=348, y1=471, x2=426, y2=575
+  M4 (conf=0.37): x1=956, y1=206, x2=982, y2=278
+  M5 (conf=0.21): x1=208, y1=181, x2=224, y2=224
+  M6 (conf=0.19): x1=471, y1=226, x2=498, y2=295
+  M7 (conf=0.18): x1=922, y1=210, x2=953, y2=280
+  M8 (conf=0.18): x1=174, y1=158, x2=193, y2=209
+=== mall_0012 (GT=4, M(c>=0.15)=10) -> temp/mall_candidates/compare_mall_0012.jpg ===
+  M1 (conf=0.75): x1=385, y1=242, x2=430, y2=360
+  M2 (conf=0.72): x1=370, y1=420, x2=451, y2=574
+  M3 (conf=0.57): x1=949, y1=201, x2=981, y2=287
+  M4 (conf=0.50): x1=309, y1=427, x2=391, y2=576
+  M5 (conf=0.29): x1=201, y1=176, x2=221, y2=229
+  M6 (conf=0.26): x1=173, y1=160, x2=195, y2=210
+  M7 (conf=0.21): x1=628, y1=257, x2=671, y2=327
+  M8 (conf=0.19): x1=219, y1=179, x2=235, y2=230
+  M9 (conf=0.17): x1=253, y1=194, x2=272, y2=240
+  M10 (conf=0.15): x1=994, y1=201, x2=1010, y2=250
+=== mall_0013 (GT=4, M(c>=0.15)=9) -> temp/mall_candidates/compare_mall_0013.jpg ===
+  M1 (conf=0.76): x1=377, y1=240, x2=417, y2=360
+  M2 (conf=0.70): x1=350, y1=395, x2=425, y2=549
+  M3 (conf=0.55): x1=952, y1=221, x2=982, y2=303
+  M4 (conf=0.36): x1=201, y1=190, x2=222, y2=239
+  M5 (conf=0.31): x1=426, y1=242, x2=462, y2=327
+  M6 (conf=0.28): x1=915, y1=218, x2=940, y2=300
+  M7 (conf=0.27): x1=351, y1=396, x2=402, y2=492
+  M8 (conf=0.21): x1=996, y1=209, x2=1013, y2=263
+  M9 (conf=0.20): x1=174, y1=161, x2=194, y2=200

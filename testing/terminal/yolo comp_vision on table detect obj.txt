@@ -2941,3 +2941,66 @@ Model conf=0.15 detections (datasets/restaurant_cv/images/train/mall_0014.jpg): 
   c15 #8: conf=0.23 -> 0 0.743693 0.462782 0.030889 0.161280
   c15 #9: conf=0.23 -> 0 0.377687 0.453003 0.021369 0.122781
   c15 #10: conf=0.19 -> 0 0.257350 0.815770 0.055422 0.188416
+
+
+  ##comparing human eye with camera box Calculation detect ,so detect green -ground truth /  ##comparing human eye with camera box Calculation detect ,so detect green -ground truth /Cyan/Yellow boxes: Model conf=0.15 detections (numbered M1, M2... with confidence score)
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+
+for stem in ["mall_0009", "mall_0014"]:
+'   print(f"Saved {out_path} (GT={gt_count}, M(c>=0.15)={len(res.boxes)})")se)[0]
+Saved /tmp/compare_mall_0009.jpg (GT=0, M(c>=0.15)=6)
+Saved /tmp/compare_mall_0014.jpg (GT=6, M(c>=0.15)=10)
+
+ls -lh /tmp/compare_mall_*.jpg && \
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+for stem in ["mall_0009", "mall_0014"]:
+    img = cv2.imread(f"datasets/restaurant_cv/images/train/{stem}.jpg")
+    r = model.predict(img, classes=[0], conf=0.15, imgsz=640, verbose=False)[0]
+    print(f"=== {stem} ===")
+    for i, box in enumerate(r.boxes.xyxy.cpu().numpy()):
+        x1, y1, x2, y2 = map(int, box)
+        c = float(r.boxes.conf[i].cpu().item())
+        print(f"  M{i+1} (conf={c:.2f}): x1={x1}, y1={y1}, x2={x2}, y2={y2}")
+'
+-rw-rw-r-- 1 ubuntu ubuntu 260K Dec  6 21:54 /tmp/compare_mall_0009.jpg
+-rw-rw-r-- 1 ubuntu ubuntu 267K Dec  6 21:54 /tmp/compare_mall_0014.jpg
+=== mall_0009 ===
+  M1 (conf=0.27): x1=220, y1=180, x2=234, y2=218
+  M2 (conf=0.25): x1=957, y1=194, x2=981, y2=262
+  M3 (conf=0.22): x1=497, y1=229, x2=532, y2=306
+  M4 (conf=0.22): x1=174, y1=161, x2=192, y2=195
+  M5 (conf=0.19): x1=212, y1=176, x2=227, y2=215
+  M6 (conf=0.17): x1=254, y1=195, x2=272, y2=240
+=== mall_0014 ===
+  M1 (conf=0.84): x1=359, y1=391, x2=432, y2=549
+  M2 (conf=0.73): x1=376, y1=244, x2=415, y2=359
+  M3 (conf=0.57): x1=199, y1=192, x2=220, y2=243
+  M4 (conf=0.54): x1=406, y1=242, x2=441, y2=361
+  M5 (conf=0.50): x1=293, y1=414, x2=393, y2=576
+  M6 (conf=0.37): x1=991, y1=209, x2=1014, y2=274
+  M7 (conf=0.24): x1=169, y1=166, x2=199, y2=270
+  M8 (conf=0.23): x1=932, y1=220, x2=971, y2=313
+  M9 (conf=0.23): x1=469, y1=225, x2=497, y2=296
+  M10 (conf=0.19): x1=293, y1=415, x2=364, y2=524
+
+  ##green and yellow color found in path
+  cp /tmp/compare_mall_0009.jpg /tmp/compare_mall_0014.jpg /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/ && \
+ls -lh /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/compare_mall_*.jpg
+-rw-rw-r-- 1 ubuntu ubuntu 260K Dec  6 22:11 /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/compare_mall_0009.jpg
+-rw-rw-r-- 1 ubuntu ubuntu 267K Dec  6 22:11 /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/compare_mall_0014.jpg
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_Advance/nodejs/inventory-app$
+
+## still now result is standing people detect green -ground truth and yellow - confident con as get while
+our target is seated on table person should detect where not getting this actual result so good result will train more to get accurate,
+hence we are somewhere atleast where i am getting wrong or not so further step will taken based on result
+mall_0009.txt and mall_0014.txt

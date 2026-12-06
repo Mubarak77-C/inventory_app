@@ -2384,3 +2384,27 @@ mall_0010: conf=0.35 -> 0 boxes | conf=0.15 -> 2 boxes
 
 #Ground-Truth Box Review & Adding Missed Edge-Case Boxes
 Look at that result from conf=0.15: mall_0009 jumped from 0 boxes at conf=0.35 to 6 boxes at conf=0.15, and mall_0007, mall_0008, and mall_0010 found 2–3 boxes each. That proves conf=0.35 was missing real people in the mall food-court clip—especially distant, blurry, or partially occluded diners—which is why reviewing ground-truth boxes matters before training v3
+
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+mkdir -p /tmp/mall_conf15 && \
+.venv_cv/bin/python -c '
+import glob, os, cv2
+from ultralytics import YOLO
+
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+stems = ["mall_0000", "mall_0003", "mall_0007", "mall_0008", "mall_0009", "mall_0010", "mall_0014"]
+
+for stem in stems:
+'       print(f"Saved /tmp/mall_conf15/{split}_{stem}_c15.jpg ({len(r.boxes)} boxes)")t())
+Saved /tmp/mall_conf15/val_mall_0000_c15.jpg (1 boxes)
+Saved /tmp/mall_conf15/train_mall_0003_c15.jpg (1 boxes)
+Saved /tmp/mall_conf15/train_mall_0007_c15.jpg (2 boxes)
+Saved /tmp/mall_conf15/train_mall_0008_c15.jpg (3 boxes)
+Saved /tmp/mall_conf15/train_mall_0009_c15.jpg (6 boxes)
+Saved /tmp/mall_conf15/val_mall_0010_c15.jpg (2 boxes)
+Saved /tmp/mall_conf15/train_mall_0014_c15.jpg (10 boxes)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+ls -la cv* 2>/dev/null || find . -maxdepth 3 -iname "*cv*" ! -path "./.venv_cv/*" ! -path "./node_modules/*"
+-rw-rw-r-- 1 ubuntu ubuntu 4216 Dec  4 21:41 cv_worker.py

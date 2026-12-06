@@ -2592,3 +2592,25 @@ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
   --conf 0.35 \
   --debounce-sec 1.0
 Missing CV_API_SECRET. Set in .env/environment or pass --secret.
+
+## fixed now it adding in table from camera 
+$ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+echo "CV_API_SECRET loaded: ${#CV_API_SECRET} chars" && \
+.venv_cv/bin/python cv_worker.py \
+  --source ./temp/restaurant_wide.mp4 \
+  --model runs/detect/restaurant_cv_v2/weights/best.pt \
+  --imgsz 640 \
+  --conf 0.35 \
+  --debounce-sec 1.0
+CV_API_SECRET loaded: 48 chars
+Streaming from ./temp/restaurant_wide.mp4 at ~2.5 FPS (imgsz=640)...
+[SENT] T1 -> 0 people (200)
+[SENT] T2 -> 0 people (200)
+[SENT] T3 -> 0 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T6 -> 0 people (200)
+[SENT] T4 -> 2 people (200)
+[SENT] T4 -> 1 people (200)
+[SENT] T2 -> 1 people (200)
+[SENT] T4 -> 2 people (200)

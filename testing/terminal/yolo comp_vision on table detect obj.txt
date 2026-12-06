@@ -2315,3 +2315,47 @@ cat datasets/restaurant_cv/labels/train/frame_0001.txt
 --- frame_0001.txt ---
 0 0.311159 0.750111 0.099422 0.416448
 0 0.243132 0.694698 0.057596 0.319612
+
+##
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+img_path = "datasets/restaurant_cv/images/train/mall_0014.jpg"
+model = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+
+r20 = model.predict(img_path, classes=[0], conf=0.20, imgsz=640, verbose=False)[0]
+r35 = model.predict(img_path, classes=[0], conf=0.35, imgsz=640, verbose=False)[0]
+
+cv2.imwrite("/tmp/mall_0014_conf20_vs_35.jpg", cv2.hconcat([r20.plot(), r35.plot()]))
+print("Saved /tmp/mall_0014_conf20_vs_35.jpg (left=conf 0.20 [9 boxes], right=conf 0.35 [6 boxes])")
+'
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import glob
+
+total_files = 0
+total_boxes = 0
+zero_files = []
+
+for p in sorted(glob.glob("datasets/restaurant_cv/labels/*/*.txt")):
+    total_files += 1
+    with open(p, encoding="utf-8") as f:
+        lines = [ln.strip() for ln in f if ln.strip()]
+    total_boxes += len(lines)
+    if len(lines) == 0:
+        zero_files.append(p)
+
+print(f"Label files: {total_files} | Total boxes: {total_boxes} | 0-box files: {len(zero_files)}")
+for z in zero_files:
+    print("  0-box:", z)
+'
+Label files: 25 | Total boxes: 45 | 0-box files: 6
+  0-box: datasets/restaurant_cv/labels/train/mall_0003.txt
+  0-box: datasets/restaurant_cv/labels/train/mall_0007.txt
+  0-box: datasets/restaurant_cv/labels/train/mall_0008.txt
+  0-box: datasets/restaurant_cv/labels/train/mall_0009.txt
+  0-box: datasets/restaurant_cv/labels/val/mall_0000.txt
+  0-box: datasets/restaurant_cv/labels/val/mall_0010.txt

@@ -2268,3 +2268,50 @@ cv2.imwrite("/tmp/mall_v2_vs_base.jpg", cv2.hconcat([r_base.plot(), r_v2.plot()]
 '
 yolov8n.pt boxes on mall_0005: 1
 v2 best.pt boxes on mall_0005: 1
+
+###
+Step 1: Check What yolov8n.pt vs. v2 best.pt Detect on a Busier Frame (mall_0014.jpg) & at Lower Confidence (conf=0.20)
+
+Comparing a busier frame (mall_0014.jpg, which had 6 draft boxes) and checking conf=0.20 vs. conf=0.40 shows whether there are faint, distant, or closely seated people that conf=0.35 skipped:
+
+  cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+img_path = "datasets/restaurant_cv/images/train/mall_0014.jpg"
+base_m = YOLO("yolov8n.pt")
+v2_m = YOLO("runs/detect/restaurant_cv_v2/weights/best.pt")
+
+for c in [0.20, 0.35, 0.50]:
+    rb = base_m.predict(img_path, classes=[0], conf=c, imgsz=640, verbose=False)[0]
+    rv = v2_m.predict(img_path, classes=[0], conf=c, imgsz=640, verbose=False)[0]
+    print(f"conf={c:.2f} -> base: {len(rb.boxes)} boxes | v2 best.pt: {len(rv.boxes)} boxes")
+
+rb35 = base_m.predict(img_path, classes=[0], conf=0.35, imgsz=640, verbose=False)[0]
+rv35 = v2_m.predict(img_path, classes=[0], conf=0.35, imgsz=640, verbose=False)[0]
+cv2.imwrite("/tmp/mall_0014_compare.jpg", cv2.hconcat([rb35.plot(), rv35.plot()]))
+'
+conf=0.20 -> base: 9 boxes | v2 best.pt: 9 boxes
+conf=0.35 -> base: 6 boxes | v2 best.pt: 6 boxes
+conf=0.50 -> base: 5 boxes | v2 best.pt: 5 boxes
+
+Step 2: Inspect a Label .txt File vs. How Many People You Actually See
+
+Look at the contents of datasets/restaurant_cv/labels/train/mall_0014.txt (and a frame from restaurant_wide.mp4) so you see the exact ground-truth numbers YOLO trained on:
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+echo "--- mall_0014.txt ---" && \
+cat datasets/restaurant_cv/labels/train/mall_0014.txt && \
+echo "--- frame_0001.txt ---" && \
+cat datasets/restaurant_cv/labels/train/frame_0001.txt
+--- mall_0014.txt ---
+0 0.309406 0.816376 0.056489 0.273956
+0 0.309121 0.524343 0.030352 0.198812
+0 0.164202 0.378646 0.016774 0.088251
+0 0.331302 0.524061 0.027189 0.205316
+0 0.268864 0.858813 0.077778 0.281263
+0 0.783713 0.420301 0.018281 0.113676
+--- frame_0001.txt ---
+0 0.311159 0.750111 0.099422 0.416448
+0 0.243132 0.694698 0.057596 0.319612

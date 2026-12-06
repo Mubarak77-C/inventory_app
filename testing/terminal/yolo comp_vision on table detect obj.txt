@@ -3067,3 +3067,68 @@ for stem, img, out_name in [
 print("Updated mall_0009.txt (2 boxes) and mall_0014.txt (8 boxes) + saved temp/verified_mall_*.jpg")
 '
 Updated mall_0009.txt (2 boxes) and mall_0014.txt (8 boxes) + saved temp/verified_mall_*.jpg
+
+##
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+mkdir -p temp/dataset_audit && \
+.venv_cv/bin/python -c '
+import glob, os, cv2
+
+for split in ["train", "val"]:
+'           cv2.imwrite(f"temp/dataset_audit/{split}_{stem}.jpg", vis), 0), 2)
+=== TRAIN (20 images) ===
+  frame_0001  : 2 GT boxes
+Traceback (most recent call last):
+  File "<string>", line 30, in <module>
+NameError: name 'cv' is not defined. Did you mean: 'cv2'?
+
+--
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+mkdir -p temp/dataset_audit && \
+.venv_cv/bin/python -c '
+import glob, os, cv2
+
+for split in ["train", "val"]:
+    imgs = sorted(glob.glob(f"datasets/restaurant_cv/images/{split}/*.jpg"))
+    print(f"=== {split.upper()} ({len(imgs)} images) ===")
+    for ip in imgs:
+        stem = os.path.splitext(os.path.basename(ip))[0]
+        lp = f"datasets/restaurant_cv/labels/{split}/{stem}.txt"
+        boxes = []
+        if os.path.exists(lp):
+            with open(lp, encoding="utf-8") as f:
+                boxes = [ln.strip() for ln in f if ln.strip()]
+        print(f"  {stem:12s}: {len(boxes)} GT boxes")
+
+        img = cv2.imread(ip)
+        if img is not None:
+            h, w = img.shape[:2]
+            vis = img.copy()
+'           cv2.imwrite(f"temp/dataset_audit/{split}_{stem}.jpg", vis)5, 0), 2)
+=== TRAIN (20 images) ===
+  frame_0001  : 2 GT boxes
+  frame_0002  : 2 GT boxes
+  frame_0003  : 2 GT boxes
+  frame_0004  : 2 GT boxes
+  frame_0006  : 1 GT boxes
+  frame_0007  : 3 GT boxes
+  frame_0008  : 3 GT boxes
+  frame_0009  : 3 GT boxes
+  mall_0001   : 1 GT boxes
+  mall_0002   : 1 GT boxes
+  mall_0003   : 0 GT boxes
+  mall_0004   : 1 GT boxes
+  mall_0006   : 1 GT boxes
+  mall_0007   : 0 GT boxes
+  mall_0008   : 0 GT boxes
+  mall_0009   : 2 GT boxes
+  mall_0011   : 4 GT boxes
+  mall_0012   : 4 GT boxes
+  mall_0013   : 4 GT boxes
+  mall_0014   : 8 GT boxes
+=== VAL (5 images) ===
+  frame_0000  : 2 GT boxes
+  frame_0005  : 2 GT boxes
+  mall_0000   : 0 GT boxes
+  mall_0005   : 1 GT boxes
+  mall_0010   : 0 GT boxes

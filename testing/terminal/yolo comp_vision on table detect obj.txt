@@ -3211,3 +3211,160 @@ for stem in stems:
   M7 (conf=0.27): x1=351, y1=396, x2=402, y2=492
   M8 (conf=0.21): x1=996, y1=209, x2=1013, y2=263
   M9 (conf=0.20): x1=174, y1=161, x2=194, y2=200
+
+  #####
+  Step 1: Extract temp/clip1_ref.jpg & A Coordinate Grid Image (temp/clip1_grid.jpg
+
+  $ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+
+cap = cv2.VideoCapture("temp/clip1_empty_tables_top.mp4")
+assert cap.isOpened(), "Could not open temp/clip1_empty_tables_top.mp4"
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+fps = cap.get(cv2.CAP_PROP_FPS)
+n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+ok, frame = cap.read()
+cap.release()
+'rint(f"Video: {w}x{h} @ {fps:.2f} fps, {n_frames} frames -> saved temp/clip1_ref.jpg & temp/clip1_grid.jpg")
+Video: 1606x720 @ 37.30 fps, 191 frames -> saved temp/clip1_ref.jpg & temp/clip1_grid.jpg
+
+Step 2: Dry-Run Detection & Tight Zone Check on Clip 1 (Before Touching localhost)
+
+Before sending telemetry to localhost, let's run the detector on temp/clip1_empty_tables_top.mp4 and check:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+model = YOLO("yolov8n.pt")  # or runs/detect/restaurant_cv_v2/weights/best.pt
+
+# Initial tight zones around the 5 tables (tune against temp/clip1_grid.jpg)
+zones = {
+    "T1": (120, 40, 290, 220),   # top-left table + chairs
+    "T2": (330, 40, 510, 220),   # top-middle table + chairs
+    "T3": (540, 40, 720, 220),   # top-right table + chairs
+    "T4": (150, 250, 330, 430),  # bottom-left table + chairs
+    "T5": (510, 250, 690, 430),  # bottom-right table + chairs
+}
+
+def center_in_zone(box, z):
+    x1, y1, x2, y2 = box
+    cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+    zx1, zy1, zx2, zy2 = z
+    return (zx1 <= cx <= zx2) and (zy1 <= cy <= zy2)
+
+cap = cv2.VideoCapture("temp/clip1_empty_tables_top.mp4")
+fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+frame_idx = 0
+last_vis = None
+
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    t_sec = frame_idx / fps
+    res = model.predict(frame, classes=[0], conf=0.35, imgsz=640, verbose=False)[0]
+    boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+    counts = {k: 0 for k in zones}
+    outside_count = 0
+
+    vis = frame.copy()
+    for name, (zx1, zy1, zx2, zy2) in zones.items():
+        # Green when empty (0), yellow if >=1 box center falls in zone
+        color = (0, 220, 0)
+        in_z = [b for b in boxes if center_in_zone(b, (zx1, zy1, zx2, zy2))]
+        counts[name] = len(in_z)
+        if counts[name] > 0:
+            color = (0, 255, 255)
+        cv2.rectangle(vis, (zx1, zy1), (zx2, zy2), color, 2)
+        cv2.putText(vis, f"{name}:{counts[name]}", (zx1 + 4, zy1 + 16),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
+
+    for b in boxes:
+        x1, y1, x2, y2 = map(int, b)
+        cx, cy = int((x1 + x2) / 2), int((y1 + y2) / 2)
+        matched = any(center_in_zone(b, z) for z in zones.values())
+        if not matched:
+            outside_count += 1
+        cv2.rectangle(vis, (x1, y1), (x2, y2), (255, 100, 0), 2)
+        cv2.circle(vis, (cx, cy), 4, (0, 0, 255), -1)
+
+    if frame_idx % max(1, int(round(fps))) == 0:
+        print(f"t={t_sec:4.1f}s | zones={counts} | outside_persons={outside_count}")
+    last_vis = vis
+    frame_idx += 1
+
+cap.release()
+if last_vis is not None:
+    cv2.imwrite("temp/clip1_zones_check.jpg", last_vis)
+print("Saved temp/clip1_zones_check.jpg")
+'
+t= 0.0s | zones={'T1': 0, 'T2': 0, 'T3': 0, 'T4': 0, 'T5': 0} | outside_persons=0
+t= 1.0s | zones={'T1': 0, 'T2': 0, 'T3': 0, 'T4': 0, 'T5': 0} | outside_persons=0
+t= 2.0s | zones={'T1': 0, 'T2': 0, 'T3': 0, 'T4': 0, 'T5': 0} | outside_persons=1
+t= 3.0s | zones={'T1': 0, 'T2': 0, 'T3': 0, 'T4': 0, 'T5': 0} | outside_persons=0
+t= 4.0s | zones={'T1': 0, 'T2': 0, 'T3': 0, 'T4': 0, 'T5': 0} | outside_persons=0
+t= 5.0s | zones={'T1': 0, 'T2': 0, 'T3': 0, 'T4': 0, 'T5': 0} | outside_persons=0
+Saved temp/clip1_zones_check.jpg
+
+Step 3: Send Verified FREE Telemetry to localhost & Check /tableReservation
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+grep -nE "table-telemetry|X-CV-Secret|CV_SHARED_SECRET|status|FREE|OCCUPIED" routes/tableRouter.js .env 2>/dev/null || true && \
+.venv_cv/bin/python -c '
+import os, json, urllib.request, urllib.error, cv2
+from ultralytics import YOLO
+
+secret = os.environ.get("CV_SHARED_SECRET", "")
+if os.path.exists(".env"):
+    with open(".env", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+'       print(f"{zname} -> ERROR calling {url}: {e}"))place")[:180]de("utf-8"), headers=headers, method="POST")
+routes/tableRouter.js:13:router.post("/api/cv/table-telemetry", tableController.ingestCvTelemetry);
+T1 -> HTTP 401: {"error":"Invalid or missing CV secret."}
+T2 -> HTTP 401: {"error":"Invalid or missing CV secret."}
+T3 -> HTTP 401: {"error":"Invalid or missing CV secret."}
+T4 -> HTTP 401: {"error":"Invalid or missing CV secret."}
+T5 -> HTTP 401: {"error":"Invalid or missing CV secret."}
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+> grep -rn -C 12 "ingestCvTelemetry" controllers/ routes/ 2>/dev/null || true && \
+> echo "--- .env secret keys ---" && \
+> grep -nE "SECRET|CV_" .env 2>/dev/null | sed 's/=.*/=<SET>/' || true~
+cd: command not found
+--- .env secret keys ---
+6:SESSION_SECRET=<SET>
+9:STRIPE_WEBHOOK_SECRET=<SET>
+10:CV_API_SECRET=<SET>
+12:CV_STALE_MINUTES=<SET>
+13:CV_MAX_SESSION_MINUTES=<SET>
+17:#SESSION_SECRET=<SET>
+
+Aha! In .env the variable is CV_API_SECRET (not CV_SHARED_SECRET), and ingestCvTelemetry expects tableCode and a numeric occupantCount in the JSON body.
+Re-Run Clip 1 (FREE / 0 Seated) With CV_API_SECRET
+
+Run this bash command from your project folder:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import os, json, urllib.request, urllib.error
+
+secret = os.environ.get("CV_API_SECRET", "")
+if os.path.exists(".env"):
+    with open(".env", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                if k.strip() == "CV_API_SECRET":
+'       print(f"{zname} -> ERROR calling {url}: {e}"))place")[:200]
+T1 -> HTTP 200: {"ok":true,"table":{"id":45,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waite
+T2 -> HTTP 200: {"ok":true,"table":{"id":46,"table_code":"T2","display_name":"Table 2","grid_row":1,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waite
+T3 -> HTTP 200: {"ok":true,"table":{"id":47,"table_code":"T3","display_name":"Table 3","grid_row":1,"grid_col":3,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waite
+T4 -> HTTP 200: {"ok":true,"table":{"id":48,"table_code":"T4","display_name":"Table 4","grid_row":2,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waite
+T5 -> HTTP 200: {"ok":true,"table":{"id":49,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waite

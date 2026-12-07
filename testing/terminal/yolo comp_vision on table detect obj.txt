@@ -4604,3 +4604,88 @@ Speed: 0.7ms preprocess, 68.5ms inference, 0.0ms loss, 1.2ms postprocess per ima
 Results saved to /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1
 Best weights: /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1
 ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_A
+
+##
+Both runs finished cleanly: your exp1 fine-tune trained for 20 epochs on CPU in ~4 minutes and reached mAP50 = 0.872 (mAP50-95 = 0.640, 68.5 ms inference per image), while T1_tight on Clip 5 still saw a third box inside the table area (smooth=3 at the end of the clip).
+
+Compare Your Fine-Tuned best.pt on Clip 5 (Dry Run)
+
+Since best.pt was just trained on your datasets/restaurant_cv/ images, running a quick dry-run with best.pt (at conf=0.25 and conf=0.35) on Clip 5 will show whether your fine-tuned model suppresses that extra middle box on T1 and keeps T2 at 2:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+from collections import Counter, deque
+import cv2
+from ultralytics import YOLO
+
+weights = "runs/detect/temp/runs_restaurant_cv/exp1/weights/best.pt"
+zones = {
+    "T1": (340, 230, 595, 560),
+    "T2": (880, 200, 1220, 610),
+}
+
+def in_box(box, z):
+    cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    return (z[0] <= cx <= z[2]) and (z[1] <= cy <= z[3])
+
+for conf_th in (0.25, 0.35):
+    print(f"=== best.pt @ conf={conf_th} ===")
+    model = YOLO(weights)
+    cap = cv2.VideoCapture("temp/clip5_two_tables_waiter_serve.mp4")
+    assert cap.isOpened(), "Could not open temp/clip5_two_tables_waiter_serve.mp4"
+    fps = cap.get(cv2.CAP_PROP_FPS) or 47.89
+    step = max(1, int(round(fps)))
+    frame_idx = 0
+    hist = {k: deque(maxlen=3) for k in zones}
+    smooth = {k: 0 for k in zones}
+    empty_streak = {k: 0 for k in zones}
+
+    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+        if frame_idx % step == 0:
+            res = model.predict(frame, classes=[0], conf=conf_th, imgsz=640, verbose=False)[0]
+            boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+            raw = {}
+            for zname, zbox in zones.items():
+                raw_cnt = sum(1 for b in boxes if in_box(b, zbox))
+                raw[zname] = raw_cnt
+                hist[zname].append(raw_cnt)
+                cmap = Counter(hist[zname])
+                mode_cnt = max(cmap.keys(), key=lambda k: (cmap[k], k))
+                if mode_cnt == 0:
+                    empty_streak[zname] += 1
+                    if empty_streak[zname] >= 2:
+                        smooth[zname] = 0
+                else:
+                    empty_streak[zname] = 0
+                    smooth[zname] = mode_cnt
+            t1_r, t1_s = raw["T1"], smooth["T1"]
+            t2_r, t2_s = raw["T2"], smooth["T2"]
+            print(f"t={frame_idx/fps:4.1f}s | T1 raw={t1_r} sm={t1_s} | T2 raw={t2_r} sm={t2_s}")
+        frame_idx += 1
+    cap.release()
+'
+=== best.pt @ conf=0.25 ===
+t= 0.0s | T1 raw=0 sm=0 | T2 raw=1 sm=1
+t= 1.0s | T1 raw=0 sm=0 | T2 raw=0 sm=1
+t= 2.0s | T1 raw=1 sm=0 | T2 raw=0 sm=1
+t= 3.0s | T1 raw=1 sm=1 | T2 raw=1 sm=0
+t= 4.0s | T1 raw=0 sm=1 | T2 raw=0 sm=0
+t= 5.0s | T1 raw=1 sm=1 | T2 raw=0 sm=0
+t= 6.0s | T1 raw=2 sm=2 | T2 raw=0 sm=0
+t= 7.0s | T1 raw=2 sm=2 | T2 raw=0 sm=0
+t= 8.0s | T1 raw=3 sm=2 | T2 raw=0 sm=0
+t= 9.0s | T1 raw=2 sm=2 | T2 raw=0 sm=0
+=== best.pt @ conf=0.35 ===
+t= 0.0s | T1 raw=0 sm=0 | T2 raw=0 sm=0
+t= 1.0s | T1 raw=0 sm=0 | T2 raw=0 sm=0
+t= 2.0s | T1 raw=1 sm=0 | T2 raw=0 sm=0
+t= 3.0s | T1 raw=1 sm=1 | T2 raw=1 sm=0
+t= 4.0s | T1 raw=0 sm=1 | T2 raw=0 sm=0
+t= 5.0s | T1 raw=1 sm=1 | T2 raw=0 sm=0
+t= 6.0s | T1 raw=2 sm=2 | T2 raw=0 sm=0
+t= 7.0s | T1 raw=2 sm=2 | T2 raw=0 sm=0
+t= 8.0s | T1 raw=2 sm=2 | T2 raw=0 sm=0
+t= 9.0s | T1 raw=1 sm=2 | T2 raw=0 sm=0

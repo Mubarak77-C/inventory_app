@@ -3477,3 +3477,12 @@ t= 4.0s | T1_zone_count=2
 Per-sec counts: [(0.0, 3), (1.0, 2), (2.0, 2), (3.0, 2), (4.0, 2)] | peak_in_zone=3
 POST T1 (occupantCount=3) -> HTTP 200: {"ok":true,"table":{"id":50,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":1,"layout_cols":1,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-07T11:57:41.777Z",
 
+##still now we I verified  verified:
+
+    Clip 1 (FREE, 0 seated) -> HTTP 200 on localhost
+
+    Clip 2 (OCCUPIED, 3 seated) -> HTTP 200 on localhost and reflected in the browser
+
+    Why the 3rd seated person in Clip 2 dropped below detection after t=0.0s
+
+    

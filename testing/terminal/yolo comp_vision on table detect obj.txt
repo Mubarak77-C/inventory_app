@@ -3830,3 +3830,185 @@ t=15.6s | raw=1 | win3=[1, 1, 1] | smoothed=1
 POST T3 (occupantCount=1) -> HTTP 200: {"ok":true,"table":{"id":66,"table_code":"T3","display_name":"Table 3","grid_row":1,"grid_col":3,"layout_rows":1,"layout_cols":3,"capacity":3,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-07T17:48:47.963Z",
 
 this failed 3 clip as expected due to speed video motion can't capture movement person overlap so failed detect accurate
+
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+clip_path = "temp/clip4_one_table_8_seated.mp4"
+cap = cv2.VideoCapture(clip_path)
+assert cap.isOpened(), f"Could not open {clip_path}"
+
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+ok, first_frame = cap.read()
+assert ok, "Could not read first frame"
+cv2.imwrite("temp/clip4_ref.jpg", first_frame)
+
+grid = first_frame.copy()
+for gx in range(100, w, 100):
+    cv2.line(grid, (gx, 0), (gx, h), (255, 200, 0), 1)
+    cv2.putText(grid, str(gx), (gx + 2, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 200, 0), 1)
+for gy in range(100, h, 100):
+    cv2.line(grid, (0, gy), (w, gy), (255, 200, 0), 1)
+    cv2.putText(grid, str(gy), (4, gy - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 200, 0), 1)
+cv2.imwrite("temp/clip4_grid.jpg", grid)
+
+model = YOLO("yolov8n.pt")
+cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+frame_idx = 0
+max_boxes = 0
+best_vis = None
+step = max(1, int(round(fps)))
+
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    res25 = model.predict(frame, classes=[0], conf=0.25, imgsz=640, verbose=False)[0]
+    boxes25 = res25.boxes.xyxy.cpu().numpy() if res25.boxes is not None else []
+    confs25 = res25.boxes.conf.cpu().numpy() if res25.boxes is not None else []
+
+    res15 = model.predict(frame, classes=[0], conf=0.15, imgsz=640, verbose=False)[0]
+    boxes15 = res15.boxes.xyxy.cpu().numpy() if res15.boxes is not None else []
+
+    vis = frame.copy()
+    for i, b in enumerate(boxes25):
+        x1, y1, x2, y2 = map(int, b)
+        cx, cy = int((x1 + x2) / 2), int((y1 + y2) / 2)
+        c = float(confs25[i]) if i < len(confs25) else 0.0
+        cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 255, 255), 2)
+        cv2.circle(vis, (cx, cy), 4, (0, 0, 255), -1)
+        cv2.putText(vis, f"{c:.2f}", (x1, max(16, y1 - 4)),
+                    cv2.FONT_HERSHEY_SIMPLEX, 0.45, (0, 255, 255), 2)
+
+    if len(boxes25) >= max_boxes:
+        max_boxes = len(boxes25)
+        best_vis = vis
+
+    if frame_idx % step == 0:
+        centers = [(int((b[0]+b[2])/2), int((b[1]+b[3])/2)) for b in boxes25]
+        print(f"t={frame_idx/fps:4.1f}s | c>=0.25:{len(boxes25)} | c>=0.15:{len(boxes15)} | centers={centers}")
+    frame_idx += 1
+
+cap.release()
+if best_vis is not None:
+    cv2.imwrite("temp/clip4_dry_boxes.jpg", best_vis)
+print(f"Video: {w}x{h} @ {fps:.2f} fps, {n_frames} frames -> saved temp/clip4_ref.jpg, temp/clip4_grid.jpg, temp/clip4_dry_boxes.jpg")
+'
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+clip_path = "temp/clip4_one_table_8_seated.mp4"
+cap = cv2.VideoCapture(clip_path)
+assert cap.isOpened(), f"Could not open {clip_path}"
+
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+'jpg, temp/clip4_dry_boxes.jpg")pg, temp/clip4_grid
+t= 0.0s | c>=0.25:1 | c>=0.15:4 | centers=[(970, 102)]
+t= 1.0s | c>=0.25:2 | c>=0.15:3 | centers=[(975, 107), (527, 218)]
+t= 2.0s | c>=0.25:3 | c>=0.15:4 | centers=[(967, 106), (525, 230), (1155, 230)]
+t= 3.0s | c>=0.25:3 | c>=0.15:4 | centers=[(1148, 237), (973, 114), (740, 562)]
+t= 4.0s | c>=0.25:2 | c>=0.15:5 | centers=[(981, 117), (1151, 246)]
+t= 5.0s | c>=0.25:2 | c>=0.15:7 | centers=[(982, 116), (1146, 246)]
+Video: 1606x720 @ 28.89 fps, 159 frames -> saved temp/clip4_ref.jpg, temp/clip4_grid.jpg, temp/clip4_dry_boxes.jpg
+
+Step 2: Test Tight Table+Chair Zone & Compare conf=0.25 vs. conf=0.15 (Dry Run)
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+zx1, zy1, zx2, zy2 = 330, 5, 1340, 680
+
+def count_in_zone(boxes):
+    cnt = 0
+    for b in boxes:
+        cx, cy = (b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0
+        if (zx1 <= cx <= zx2) and (zy1 <= cy <= zy2):
+            cnt += 1
+    return cnt
+
+model = YOLO("yolov8n.pt")
+cap = cv2.VideoCapture("temp/clip4_one_table_8_seated.mp4")
+assert cap.isOpened(), "Could not open temp/clip4_one_table_8_seated.mp4"
+
+fps = cap.get(cv2.CAP_PROP_FPS) or 28.89
+step = max(1, int(round(fps)))
+frame_idx = 0
+best_vis = None
+best_c15 = -1
+
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    if frame_idx % step == 0:
+        r25 = model.predict(frame, classes=[0], conf=0.25, imgsz=640, verbose=False)[0]
+        r15 = model.predict(frame, classes=[0], conf=0.15, imgsz=640, verbose=False)[0]
+        b25 = r25.boxes.xyxy.cpu().numpy() if r25.boxes is not None else []
+        b15 = r15.boxes.xyxy.cpu().numpy() if r15.boxes is not None else []
+        cf15 = r15.boxes.conf.cpu().numpy() if r15.boxes is not None else []
+
+        c25 = count_in_zone(b25)
+        c15 = count_in_zone(b15)
+        print(f"t={frame_idx/fps:4.1f}s | in_zone(c>=0.25)={c25} | in_zone(c>=0.15)={c15}")
+
+        if c15 >= best_c15:
+            best_c15 = c15
+            vis = frame.copy()
+            for i, b in enumerate(b15):
+                x1, y1, x2, y2 = map(int, b)
+                cx, cy = int((x1 + x2) / 2), int((y1 + y2) / 2)
+                inside = (zx1 <= cx <= zx2) and (zy1 <= cy <= zy2)
+                conf_v = float(cf15[i]) if i < len(cf15) else 0.0
+                color = (0, 255, 0) if inside else (180, 180, 180)
+                cv2.rectangle(vis, (x1, y1), (x2, y2), color, 2)
+                cv2.circle(vis, (cx, cy), 4, (0, 0, 255), -1)
+                cv2.putText(vis, f"{conf_v:.2f}", (x1, max(16, y1 - 4)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 2)
+            cv2.rectangle(vis, (zx1, zy1), (zx2, zy2), (0, 255, 255), 2)
+            cv2.putText(vis, f"Zone c>=0.15: {c15} | c>=0.25: {c25}", (zx1 + 8, zy1 + 24),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2)
+            best_vis = vis
+
+    frame_idx += 1
+
+cap.release()
+if best_vis is not None:
+    cv2.imwrite("temp/clip4_zone_check.jpg", best_vis)
+print("Saved temp/clip4_zone_check.jpg (dry run only)")
+'
+t= 0.0s | raw(c>=0.15)=4 | win3=[4] | smoothed=4
+t= 1.0s | raw(c>=0.15)=3 | win3=[4, 3] | smoothed=4
+t= 2.0s | raw(c>=0.15)=4 | win3=[4, 3, 4] | smoothed=4
+t= 3.0s | raw(c>=0.15)=4 | win3=[3, 4, 4] | smoothed=4
+t= 4.0s | raw(c>=0.15)=5 | win3=[4, 4, 5] | smoothed=4
+t= 5.0s | raw(c>=0.15)=7 | win3=[4, 5, 7] | smoothed=7
+POST T1 (occupantCount=7) -> HTTP 200: {"ok":true,"table":{"id":67,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":1,"layout_cols":1,"capacity":8,"status":"OCCUPIED","occupant_count":7,"seated_at":"2026-12-07T18:12:40.247Z",
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import os
+import cv2
+
+os.makedirs("datasets/restaurant_cv/images/train", exist_ok=True)
+os.makedirs("datasets/restaurant_cv/labels/train", exist_ok=True)
+
+clip_path = "temp/clip4_one_table_8_seated.mp4"
+cap = cv2.VideoCapture(clip_path)
+assert cap.isOpened(), f"Could not open {clip_path}"
+
+'rint(f"Prepared label file: {lbl_out}").close()lip
+Saved clean image: datasets/restaurant_cv/images/train/clip4_top8_t5s.jpg
+Prepared label file: datasets/restaurant_cv/labels/train/clip4_top8_t5s.txt

@@ -4012,3 +4012,595 @@ assert cap.isOpened(), f"Could not open {clip_path}"
 'rint(f"Prepared label file: {lbl_out}").close()lip
 Saved clean image: datasets/restaurant_cv/images/train/clip4_top8_t5s.jpg
 Prepared label file: datasets/restaurant_cv/labels/train/clip4_top8_t5s.txt
+
+###
+clip5_two_tables_waiter_serve.mp4
+Step 1: Save Clip & Extract Reference Frame + Grid
+
+Once you save the video as temp/clip5_two_tables_waiter_serve.mp4, run this to inspect its specs, save a reference frame and 100px grid, and run an initial dry-run check across the ~10–11s clip:
+  cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+clip_path = "temp/clip5_two_tables_waiter_serve.mp4"
+cap = cv2.VideoCapture(clip_path)
+assert cap.isOpened(), f"Could not open {clip_path}"
+
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+n_frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+
+ok, first = cap.read()
+assert ok, "Could not read first frame"
+cv2.imwrite("temp/clip5_ref.jpg", first)
+
+grid = first.copy()
+for gx in range(100, w, 100):
+    cv2.line(grid, (gx, 0), (gx, h), (255, 200, 0), 1)
+    cv2.putText(grid, str(gx), (gx + 2, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 200, 0), 1)
+for gy in range(100, h, 100):
+    cv2.line(grid, (0, gy), (w, gy), (255, 200, 0), 1)
+    cv2.putText(grid, str(gy), (4, gy - 3), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (255, 200, 0), 1)
+cv2.imwrite("temp/clip5_grid.jpg", grid)
+
+model = YOLO("yolov8n.pt")
+cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+step = max(1, int(round(fps)))
+frame_idx = 0
+
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    if frame_idx % step == 0:
+        res = model.predict(frame, classes=[0], conf=0.25, imgsz=640, verbose=False)[0]
+        boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+        centers = [(int((b[0]+b[2])/2), int((b[1]+b[3])/2)) for b in boxes]
+        print(f"t={frame_idx/fps:4.1f}s | raw_persons={len(boxes)} | centers={centers}")
+    frame_idx += 1
+
+cap.release()
+print(f"Video: {w}x{h} @ {fps:.2f} fps, {n_frames} frames -> saved temp/clip5_ref.jpg, temp/clip5_grid.jpg")
+'
+.venv_cv/bin/python -c '
+import cv2
+from ultralytics import YOLO
+
+clip_path = "temp/clip5_two_tables_waiter_serve.mp4"
+cap = cv2.VideoCapture(clip_path)
+assert cap.isOpened(), f"Could not open {clip_path}"
+
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+fps = cap.get(cv2.CAP_PROP_FPS) or 25.0
+'jpg") -> saved temp/clip5_ref.jpg, temp/clip5_grid
+t= 0.0s | raw_persons=7 | centers=[(1125, 437), (646, 384), (946, 287), (1393, 325), (543, 291), (385, 340), (412, 433)]
+t= 1.0s | raw_persons=7 | centers=[(831, 432), (1131, 438), (1249, 241), (543, 288), (974, 286), (419, 427), (387, 337)]
+t= 2.0s | raw_persons=6 | centers=[(1130, 443), (549, 293), (1238, 258), (947, 290), (394, 453), (380, 347)]
+t= 3.0s | raw_persons=7 | centers=[(550, 292), (1134, 437), (951, 290), (1296, 245), (1298, 348), (408, 439), (381, 346)]
+t= 4.0s | raw_persons=5 | centers=[(560, 293), (1147, 444), (1319, 295), (956, 291), (419, 420)]
+t= 5.0s | raw_persons=5 | centers=[(569, 294), (1152, 443), (1342, 289), (963, 294), (398, 352)]
+t= 6.0s | raw_persons=6 | centers=[(1153, 452), (578, 298), (1343, 452), (972, 301), (426, 436), (409, 351)]
+t= 7.0s | raw_persons=5 | centers=[(591, 295), (1169, 453), (988, 301), (439, 423), (426, 345)]
+t= 8.0s | raw_persons=5 | centers=[(1141, 444), (551, 301), (396, 350), (950, 295), (418, 421)]
+t= 9.0s | raw_persons=4 | centers=[(1138, 426), (554, 287), (953, 405), (399, 342)]
+Video: 1606x720 @ 47.89 fps, 433 frames -> saved temp/clip5_ref.jpg, temp/clip5_grid.jpg
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+from collections import Counter, deque
+import cv2
+from ultralytics import YOLO
+
+zones = {
+    "T1": (310, 210, 615, 595),
+    "T2": (880, 200, 1220, 610),
+}
+
+def in_zone(box, z):
+    cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    return (z[0] <= cx <= z[2]) and (z[1] <= cy <= z[3])
+
+model = YOLO("yolov8n.pt")
+cap = cv2.VideoCapture("temp/clip5_two_tables_waiter_serve.mp4")
+assert cap.isOpened(), "Could not open temp/clip5_two_tables_waiter_serve.mp4"
+
+fps = cap.get(cv2.CAP_PROP_FPS) or 47.89
+step = max(1, int(round(fps)))
+frame_idx = 0
+
+hist = {k: deque(maxlen=3) for k in zones}
+smooth = {k: 0 for k in zones}
+empty_streak = {k: 0 for k in zones}
+vis_at_t1 = None
+
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    if frame_idx % step == 0:
+        res = model.predict(frame, classes=[0], conf=0.25, imgsz=640, verbose=False)[0]
+        boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+        confs = res.boxes.conf.cpu().numpy() if res.boxes is not None else []
+
+        raw = {}
+        for zname, zbox in zones.items():
+            raw_cnt = sum(1 for b in boxes if in_zone(b, zbox))
+            raw[zname] = raw_cnt
+            hist[zname].append(raw_cnt)
+            cmap = Counter(hist[zname])
+            mode_cnt = max(cmap.keys(), key=lambda k: (cmap[k], k))
+            if mode_cnt == 0:
+                empty_streak[zname] += 1
+                if empty_streak[zname] >= 2:
+                    smooth[zname] = 0
+            else:
+                empty_streak[zname] = 0
+                smooth[zname] = mode_cnt
+
+        t_sec = frame_idx / fps
+        t1_r, t1_s = raw["T1"], smooth["T1"]
+        t2_r, t2_s = raw["T2"], smooth["T2"]
+        print(f"t={t_sec:4.1f}s | T1 raw={t1_r} smooth={t1_s} | T2 raw={t2_r} smooth={t2_s}")
+
+        if abs(t_sec - 1.0) < 0.6 or vis_at_t1 is None:
+            vis = frame.copy()
+            for i, b in enumerate(boxes):
+                x1, y1, x2, y2 = map(int, b)
+                cx, cy = int((x1 + x2) / 2), int((y1 + y2) / 2)
+                matched = any(in_zone(b, z) for z in zones.values())
+                color = (0, 255, 0) if matched else (0, 140, 255)
+                cv2.rectangle(vis, (x1, y1), (x2, y2), color, 2)
+                cv2.circle(vis, (cx, cy), 4, (0, 0, 255), -1)
+                c_val = float(confs[i]) if i < len(confs) else 0.0
+                cv2.putText(vis, f"{c_val:.2f}", (x1, max(16, y1 - 4)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 2)
+            for zname, (zx1, zy1, zx2, zy2) in zones.items():
+                s_val = smooth[zname]
+                cv2.rectangle(vis, (zx1, zy1), (zx2, zy2), (0, 255, 255), 2)
+                cv2.putText(vis, f"{zname}: {s_val}", (zx1 + 6, zy1 + 24),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 255, 255), 2)
+            vis_at_t1 = vis
+
+    frame_idx += 1
+
+cap.release()
+if vis_at_t1 is not None:
+    cv2.imwrite("temp/clip5_zones_check.jpg", vis_at_t1)
+print("Saved temp/clip5_zones_check.jpg (dry run only)")
+'
+.venv_cv/bin/python -c '
+from collections import Counter, deque
+import cv2
+from ultralytics import YOLO
+
+zones = {
+    "T1": (310, 210, 615, 595),
+    "T2": (880, 200, 1220, 610),
+}
+
+def in_zone(box, z):
+    cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    return (z[0] <= cx <= z[2]) and (z[1] <= cy <= 'y)")("Saved temp/clip5_zones_check.jpg (dry run on
+t= 0.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 1.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 2.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 3.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 4.0s | T1 raw=2 smooth=3 | T2 raw=2 smooth=2
+t= 5.0s | T1 raw=2 smooth=2 | T2 raw=2 smooth=2
+t= 6.0s | T1 raw=3 smooth=2 | T2 raw=2 smooth=2
+t= 7.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 8.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 9.0s | T1 raw=2 smooth=3 | T2 raw=2 smooth=2
+Saved temp/clip5_zones_check.jpg (dry run only)
+
+Run T1 & T2 Detection + Telemetry POST
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+from collections import Counter, deque
+import json, os, urllib.error, urllib.request
+import cv2
+from ultralytics import YOLO
+
+secret = os.environ.get("CV_API_SECRET", "")
+if os.path.exists(".env"):
+    with open(".env", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if line and not line.startswith("#") and "=" in line:
+                k, v = line.split("=", 1)
+                if k.strip() == "CV_API_SECRET":
+                    secret = v.strip().strip("\"\x27")
+
+port = os.environ.get("PORT", "3000")
+url = f"http://localhost:{port}/api/cv/table-telemetry"
+
+zones = {
+    "T1": (310, 210, 615, 595),
+    "T2": (880, 200, 1220, 610),
+}
+
+def in_zone(box, z):
+    cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    return (z[0] <= cx <= z[2]) and (z[1] <= cy <= z[3])
+
+model = YOLO("yolov8n.pt")
+cap = cv2.VideoCapture("temp/clip5_two_tables_waiter_serve.mp4")
+assert cap.isOpened(), "Could not open temp/clip5_two_tables_waiter_serve.mp4"
+
+fps = cap.get(cv2.CAP_PROP_FPS) or 47.89
+step = max(1, int(round(fps)))
+frame_idx = 0
+
+hist = {k: deque(maxlen=3) for k in zones}
+smooth = {k: 0 for k in zones}
+empty_streak = {k: 0 for k in zones}
+
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    if frame_idx % step == 0:
+        res = model.predict(frame, classes=[0], conf=0.25, imgsz=640, verbose=False)[0]
+        boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+
+        raw = {}
+        for zname, zbox in zones.items():
+            raw_cnt = sum(1 for b in boxes if in_zone(b, zbox))
+            raw[zname] = raw_cnt
+            hist[zname].append(raw_cnt)
+            cmap = Counter(hist[zname])
+            mode_cnt = max(cmap.keys(), key=lambda k: (cmap[k], k))
+            if mode_cnt == 0:
+                empty_streak[zname] += 1
+                if empty_streak[zname] >= 2:
+                    smooth[zname] = 0
+            else:
+                empty_streak[zname] = 0
+                smooth[zname] = mode_cnt
+
+        t_sec = frame_idx / fps
+        t1_r, t1_s = raw["T1"], smooth["T1"]
+        t2_r, t2_s = raw["T2"], smooth["T2"]
+        print(f"t={t_sec:4.1f}s | T1 raw={t1_r} smooth={t1_s} | T2 raw={t2_r} smooth={t2_s}")
+
+    frame_idx += 1
+
+cap.release()
+
+headers = {
+    "Content-Type": "application/json",
+    "X-CV-Secret": secret,
+}
+
+for tcode in ("T1", "T2"):
+    payload = {
+        "tableCode": tcode,
+        "occupantCount": int(smooth[tcode]),
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            body = resp.read().decode("utf-8", errors="replace")
+            print(f"POST {tcode} (occupantCount={smooth[tcode]}) -> HTTP {resp.status}: {body[:260]}")
+    except urllib.error.HTTPError as e:
+        err_text = e.read().decode("utf-8", errors="replace")[:260]
+        print(f"POST {tcode} -> HTTP {e.code}: {err_text}")
+    except Exception as e:
+        print(f"POST {tcode} -> ERROR calling {url}: {e}")
+'
+
+' {e}") print(f"POST {tcode} -> ERROR calling {url}
+t= 0.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 1.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 2.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 3.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 4.0s | T1 raw=2 smooth=3 | T2 raw=2 smooth=2
+t= 5.0s | T1 raw=2 smooth=2 | T2 raw=2 smooth=2
+t= 6.0s | T1 raw=3 smooth=2 | T2 raw=2 smooth=2
+t= 7.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 8.0s | T1 raw=3 smooth=3 | T2 raw=2 smooth=2
+t= 9.0s | T1 raw=2 smooth=3 | T2 raw=2 smooth=2
+POST T1 (occupantCount=3) -> HTTP 200: {"ok":true,"table":{"id":68,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":1,"layout_cols":2,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-07T18:29:34.197Z","waiter_acknowledged_at":null,"needs_cle
+POST T2 (occupantCount=2) -> HTTP 200: {"ok":true,"table":{"id":69,"table_code":"T2","display_name":"Table 2","grid_row":1,"grid_col":2,"layout_rows":1,"layout_cols":2,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-07T18:29:34.226Z","waiter_acknowledged_at":null,"needs_cle
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+from collections import Counter, deque
+import cv2
+from ultralytics import YOLO
+
+t1_box = (340, 230, 595, 560)
+
+def in_box(box, z):
+    cx, cy = (box[0] + box[2]) / 2.0, (box[1] + box[3]) / 2.0
+    return (z[0] <= cx <= z[2]) and (z[1] <= cy <= z[3])
+
+model = YOLO("yolov8n.pt")
+cap = cv2.VideoCapture("temp/clip5_two_tables_waiter_serve.mp4")
+assert cap.isOpened(), "Could not open temp/clip5_two_tables_waiter_serve.mp4"
+
+fps = cap.get(cv2.CAP_PROP_FPS) or 47.89
+step = max(1, int(round(fps)))
+frame_idx = 0
+
+hist = deque(maxlen=3)
+smooth = 0
+empty_streak = 0
+vis_sample = None
+
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        break
+    if frame_idx % step == 0:
+        res = model.predict(frame, classes=[0], conf=0.25, imgsz=640, verbose=False)[0]
+        boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+        confs = res.boxes.conf.cpu().numpy() if res.boxes is not None else []
+
+        raw_cnt = sum(1 for b in boxes if in_box(b, t1_box))
+        hist.append(raw_cnt)
+        cmap = Counter(hist)
+        mode_cnt = max(cmap.keys(), key=lambda k: (cmap[k], k))
+        if mode_cnt == 0:
+            empty_streak += 1
+            if empty_streak >= 2:
+                smooth = 0
+        else:
+            empty_streak = 0
+            smooth = mode_cnt
+
+        print(f"t={frame_idx/fps:4.1f}s | T1_tight raw={raw_cnt} | win3={list(hist)} | smooth={smooth}")
+
+        if vis_sample is None or abs((frame_idx / fps) - 1.0) < 0.6:
+            vis = frame.copy()
+            for i, b in enumerate(boxes):
+                x1, y1, x2, y2 = map(int, b)
+                cx, cy = int((x1 + x2) / 2), int((y1 + y2) / 2)
+                inside = in_box(b, t1_box)
+                color = (0, 255, 0) if inside else (0, 140, 255)
+                cv2.rectangle(vis, (x1, y1), (x2, y2), color, 2)
+                cv2.circle(vis, (cx, cy), 4, (0, 0, 255), -1)
+                c_val = float(confs[i]) if i < len(confs) else 0.0
+                cv2.putText(vis, f"{c_val:.2f}", (x1, max(16, y1 - 4)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.45, color, 2)
+            x1, y1, x2, y2 = t1_box
+            cv2.rectangle(vis, (x1, y1), (x2, y2), (0, 255, 255), 2)
+            cv2.putText(vis, f"T1 tight: {smooth}", (x1 + 6, y1 + 22),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
+            vis_sample = vis
+
+    frame_idx += 1
+
+cap.release()
+if vis_sample is not None:
+    cv2.imwrite("temp/clip5_t1_tight.jpg", vis_sample)
+print("Saved temp/clip5_t1_tight.jpg (dry run only)")
+'
+')int("Saved temp/clip5_t1_tight.jpg (dry run only)
+t= 0.0s | T1_tight raw=3 | win3=[3] | smooth=3
+t= 1.0s | T1_tight raw=3 | win3=[3, 3] | smooth=3
+t= 2.0s | T1_tight raw=3 | win3=[3, 3, 3] | smooth=3
+t= 3.0s | T1_tight raw=3 | win3=[3, 3, 3] | smooth=3
+t= 4.0s | T1_tight raw=2 | win3=[3, 3, 2] | smooth=3
+t= 5.0s | T1_tight raw=2 | win3=[3, 2, 2] | smooth=2
+t= 6.0s | T1_tight raw=3 | win3=[2, 2, 3] | smooth=2
+t= 7.0s | T1_tight raw=3 | win3=[2, 3, 3] | smooth=3
+t= 8.0s | T1_tight raw=3 | win3=[3, 3, 3] | smooth=3
+t= 9.0s | T1_tight raw=2 | win3=[3, 3, 2] | smooth=3
+Saved temp/clip5_t1_tight.jpg (dry run only)
+
+Part 2: Fine-Tune on datasets/restaurant_cv/
+
+Before training, make sure datasets/restaurant_cv/data.yaml points to datasets/restaurant_cv (path, train: images/train, val: images/val, nc: 1, names: {0: person}) and that you have labeled training/validation images in place (at least 1–2 validation images in images/val + labels/val so Ultralytics can compute validation metrics without errors).
+
+Here is a clean fine-tuning command starting from yolov8n.pt (e.g., epochs=20, imgsz=640, batch=4—adjust epochs or device if needed for your CPU/GPU):
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import os
+from ultralytics import YOLO
+
+data_cfg = "datasets/restaurant_cv/data.yaml"
+assert os.path.exists(data_cfg), f"Missing {data_cfg}"
+
+train_imgs = [f for f in os.listdir("datasets/restaurant_cv/images/train") if not f.startswith(".")]
+val_imgs = [f for f in os.listdir("datasets/restaurant_cv/images/val") if os.path.exists("datasets/restaurant_cv/images/val") and not f.startswith(".")]
+print(f"Train images: {len(train_imgs)} | Val images: {len(val_imgs)}")
+
+model = YOLO("yolov8n.pt")
+results = model.train(
+    data=data_cfg,
+    epochs=20,
+    imgsz=640,
+    batch=4,
+    project="temp/runs_restaurant_cv",
+    name="exp1",
+    exist_ok=True,
+    verbose=True,
+)
+print("Best weights:", getattr(results.save_dir, "__str__", lambda: str(results.save_dir))())
+'
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import os
+from ultralytics import YOLO
+
+data_cfg = "datasets/restaurant_cv/data.yaml"
+assert os.path.exists(data_cfg), f"Missing {data_cfg}"
+
+train_imgs = [f for f in os.listdir("datasets/restaurant_cv/images/train") if not f.startswith(".")]
+val_imgs = [f for f in os.listdir("datasets/restaurant_cv/images/val") if os.path.exists("datasets/restaurant_cv/images/val") and not f.startswith(".")]
+print(f"Train images: {len(train_imgs)} | Val images: {len(val_imgs)}")
+
+model = YOLO("yolov8n.pt")
+results = model.train(
+'str__", lambda: str(results.save_dir))())e_dir, "_
+Train images: 21 | Val images: 5
+New https://pypi.org/project/ultralytics/8.4.230 available 😃 Update with 'pip install -U ultralytics'
+Ultralytics 8.4.226 🚀 Python-3.10.12 torch-2.14.1+cpu CPU (Intel Core i3-7020U 2.30GHz)
+engine/trainer: agnostic_nms=False, amp=True, angle=1.0, augment=False, auto_augment=randaugment, batch=4, bgr=0.0, box=7.5, cache=False, cfg=None, channels_last=None, classes=None, close_mosaic=10, cls=0.5, cls_pw=0.0, cls_remap=True, compile=False, conf=None, copy_paste=0.0, copy_paste_mode=flip, cos_lr=False, cutmix=0.0, data=datasets/restaurant_cv/data.yaml, degrees=0.0, deterministic=True, device=, dfl=1.5, dgrad=0.5, dis=6.0, distill_model=None, dlam=1.0, dlog=1.0, dnn=False, dropout=0.0, dynamic=False, embed=None, epochs=20, erasing=0.4, exist_ok=True, fliplr=0.5, flipud=0.0, format=torchscript, fraction=1.0, freeze=None, hsv_h=0.015, hsv_s=0.7, hsv_v=0.4, imgsz=640, iou=None, kobj=1.0, line_width=None, lr0=0.01, lrf=0.01, mask_ratio=4, max_det=300, mixup=0.0, mode=train, model=yolov8n.pt, momentum=0.937, mosaic=1.0, multi_scale=0.0, name=exp1, nbs=64, nms=None, opset=None, optimize=False, optimizer=auto, overlap_mask=True, patience=100, perspective=0.0, plots=True, pose=12.0, pretrained=True, profile=False, project=temp/runs_restaurant_cv, quantize=None, rect=False, resume=False, retina_masks=False, rle=1.0, save=True, save_conf=False, save_crop=False, save_dir=/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1, save_frames=False, save_json=False, save_period=-1, save_txt=False, scale=0.5, seed=0, shear=0.0, show=False, show_boxes=True, show_conf=True, show_labels=True, simplify=True, single_cls=False, source=None, split=val, stream_buffer=False, task=detect, tile=False, tile_overlap=0.2, time=None, tracker=tracktrack.yaml, translate=0.1, val=True, verbose=True, vid_stride=1, visualize=False, warmup_bias_lr=0.1, warmup_epochs=3.0, warmup_momentum=0.8, weight_decay=0.0005, workers=8, workspace=None
+Overriding model.yaml nc=80 with nc=1
+
+                   from  n    params  module                                       arguments                     
+  0                  -1  1       464  ultralytics.nn.modules.conv.Conv             [3, 16, 3, 2]                 
+  1                  -1  1      4672  ultralytics.nn.modules.conv.Conv             [16, 32, 3, 2]                
+  2                  -1  1      7360  ultralytics.nn.modules.block.C2f             [32, 32, 1, True]             
+  3                  -1  1     18560  ultralytics.nn.modules.conv.Conv             [32, 64, 3, 2]                
+  4                  -1  2     49664  ultralytics.nn.modules.block.C2f             [64, 64, 2, True]             
+  5                  -1  1     73984  ultralytics.nn.modules.conv.Conv             [64, 128, 3, 2]               
+  6                  -1  2    197632  ultralytics.nn.modules.block.C2f             [128, 128, 2, True]           
+  7                  -1  1    295424  ultralytics.nn.modules.conv.Conv             [128, 256, 3, 2]              
+  8                  -1  1    460288  ultralytics.nn.modules.block.C2f             [256, 256, 1, True]           
+  9                  -1  1    164608  ultralytics.nn.modules.block.SPPF            [256, 256, 5]                 
+ 10                  -1  1         0  torch.nn.modules.upsampling.Upsample         [None, 2, 'nearest']          
+ 11             [-1, 6]  1         0  ultralytics.nn.modules.conv.Concat           [1]                           
+ 12                  -1  1    148224  ultralytics.nn.modules.block.C2f             [384, 128, 1]                 
+ 13                  -1  1         0  torch.nn.modules.upsampling.Upsample         [None, 2, 'nearest']          
+ 14             [-1, 4]  1         0  ultralytics.nn.modules.conv.Concat           [1]                           
+ 15                  -1  1     37248  ultralytics.nn.modules.block.C2f             [192, 64, 1]                  
+ 16                  -1  1     36992  ultralytics.nn.modules.conv.Conv             [64, 64, 3, 2]                
+ 17            [-1, 12]  1         0  ultralytics.nn.modules.conv.Concat           [1]                           
+ 18                  -1  1    123648  ultralytics.nn.modules.block.C2f             [192, 128, 1]                 
+ 19                  -1  1    147712  ultralytics.nn.modules.conv.Conv             [128, 128, 3, 2]              
+ 20             [-1, 9]  1         0  ultralytics.nn.modules.conv.Concat           [1]                           
+ 21                  -1  1    493056  ultralytics.nn.modules.block.C2f             [384, 256, 1]                 
+ 22        [15, 18, 21]  1    751507  ultralytics.nn.modules.head.Detect           [1, 16, None, [64, 128, 256]] 
+Model summary: 129 layers, 3,011,043 parameters, 3,011,027 gradients, 8.2 GFLOPs
+
+Remapped 1/1 cls head rows from pretrained weights by class name
+Transferred 355/355 items from pretrained weights
+Freezing layer 'model.22.dfl.conv.weight'
+train: Fast image access ✅ (ping: 0.0±0.0 ms, read: 136.2±17.5 MB/s, size: 281.6 KB)
+train: Sc…: 100% ━━━━━━━━━━━━ 21/21 818.2it/s 0.0s
+train: New cache created: /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/datasets/restaurant_cv/labels/train.cache
+val: Fast image access ✅ (ping: 0.0±0.0 ms, read: 118.4±35.8 MB/s, size: 262.7 KB)
+val: Scann…: 100% ━━━━━━━━━━━━ 5/5 806.6Kit/s 0.0s
+optimizer: 'optimizer=auto' found, ignoring 'lr0=0.01' and determining best 'optimizer' and 'lr0' automatically... 
+optimizer: AdamW(lr=0.002, momentum=0.9) with parameter groups 57 weight(decay=0.0), 64 weight(decay=0.0005), 63 bias(decay=0.0)
+Plotting labels to /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1/labels.jpg... 
+Using 21 train, 5 val images for fraction=1.0 at imgsz=640
+Using 0 dataloader workers
+Logging results to /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1
+Starting training for 20 epochs...
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       1/20 …: 100% ━━━━━━━━━━━━ 6/6 2.8s/it 17.0s
+             …: 100% ━━━━━━━━━━━━ 1/1 1.2s/it 1.2s
+                   all          5          5      0.619      0.979      0.642      0.295
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       2/20 …: 100% ━━━━━━━━━━━━ 6/6 1.8s/it 11.0s
+             …: 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.619      0.979      0.642      0.295
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       3/20 …: 100% ━━━━━━━━━━━━ 6/6 1.7s/it 10.3s
+             …: 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.619      0.979      0.642      0.295
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       4/20 …: 100% ━━━━━━━━━━━━ 6/6 1.8s/it 10.6s
+             …: 100% ━━━━━━━━━━━━ 1/1 2.0it/s 0.5s
+                   all          5          5      0.389        0.2      0.134      0.055
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       5/20         0G      2.42…: 100% ━━━━━━━━━━━━ 6/6 1.9s/it 11.5s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.389        0.2      0.134      0.055
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       6/20         0G      2.41…: 100% ━━━━━━━━━━━━ 6/6 1.8s/it 10.5s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5      0.389        0.2      0.134      0.055
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       7/20         0G      1.42…: 100% ━━━━━━━━━━━━ 6/6 1.8s/it 10.9s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 1.4it/s 0.7s
+                   all          5          5      0.561        0.8      0.718      0.357
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       8/20         0G      1.69…: 100% ━━━━━━━━━━━━ 6/6 1.7s/it 10.3s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.561        0.8      0.718      0.357
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+       9/20         0G      1.80…: 100% ━━━━━━━━━━━━ 6/6 1.7s/it 10.5s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 1.9it/s 0.5s
+                   all          5          5      0.629        0.8      0.691      0.322
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      10/20         0G      2.12…: 100% ━━━━━━━━━━━━ 6/6 1.9s/it 11.3s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.0it/s 0.5s
+                   all          5          5      0.629        0.8      0.691      0.322
+Closing dataloader mosaic
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      11/20         0G      1.56…: 100% ━━━━━━━━━━━━ 6/6 1.9s/it 11.3s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.629        0.8      0.691      0.322
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      12/20         0G      1.31…: 100% ━━━━━━━━━━━━ 6/6 1.8s/it 10.9s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 1.9it/s 0.5s
+                   all          5          5       0.99        0.8      0.812      0.471
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      13/20         0G      1.20…: 100% ━━━━━━━━━━━━ 6/6 1.8s/it 10.7s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.0it/s 0.5s
+                   all          5          5       0.99        0.8      0.812      0.471
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      14/20         0G      1.34…: 100% ━━━━━━━━━━━━ 6/6 1.8s/it 10.6s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5       0.99        0.8      0.812      0.471
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      15/20         0G      1.14…: 100% ━━━━━━━━━━━━ 6/6 2.0s/it 12.2s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.798        0.8      0.823      0.533
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      16/20         0G      1.18…: 100% ━━━━━━━━━━━━ 6/6 2.1s/it 12.8s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.798        0.8      0.823      0.533
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      17/20         0G      1.10…: 100% ━━━━━━━━━━━━ 6/6 2.2s/it 13.1s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.1it/s 0.5s
+                   all          5          5      0.773        0.8      0.872       0.64
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      18/20         0G       1.0…: 100% ━━━━━━━━━━━━ 6/6 1.8s/it 10.7s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5      0.773        0.8      0.872       0.64
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      19/20         0G     0.848…: 100% ━━━━━━━━━━━━ 6/6 1.7s/it 10.4s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5      0.773        0.8      0.872       0.64
+
+      Epoch    GPU_mem   box_loss   cls_loss   dfl_loss  Instances       Size
+      20/20         0G      1.11…: 100% ━━━━━━━━━━━━ 6/6 1.7s/it 10.5s
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.2it/s 0.5s
+                   all          5          5      0.709      0.979      0.864      0.635
+
+20 epochs completed in 0.068 hours.
+Optimizer stripped from /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1/weights/last.pt, 6.5MB
+Optimizer stripped from /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1/weights/best.pt, 6.5MB
+
+Validating /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1/weights/best.pt...
+Ultralytics 8.4.226 🚀 Python-3.10.12 torch-2.14.1+cpu CPU (Intel Core i3-7020U 2.30GHz)
+Model summary (fused): 73 layers, 3,132,707 parameters, 0 gradients, 8.6 GFLOPs
+                 Class     Images…: 100% ━━━━━━━━━━━━ 1/1 2.5it/s 0.4s
+                   all          5          5      0.773        0.8      0.872       0.64
+Speed: 0.7ms preprocess, 68.5ms inference, 0.0ms loss, 1.2ms postprocess per image
+Results saved to /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1
+Best weights: /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/runs/detect/temp/runs_restaurant_cv/exp1
+ubuntu@ubuntu-HP-Laptop:~/js_code/the_odin_js/JS_A

@@ -7314,3 +7314,143 @@ echo "Stream URL ready (len=${#STREAM_URL})" && \
   --heartbeat-sec 20.0 \
   --reconnect-sec 5.0 \
   --max-reconnects 5
+  Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above
+WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one
+Stream URL ready (len=1197)
+[tls @ 0x581bbc0a57c0] error:1416F086:SSL routines:tls_process_server_certificate:certificate verify failed
+[ WARN:0@2.159] global cap.cpp:172 open VIDEOIO(CV_IMAGES): raised OpenCV exception:
+
+OpenCV(5.1.0) /io/opencv/modules/videoio/src/cap_images.cpp:232: error: (-5:Bad argument) CAP_IMAGES: error, expected '0?[1-9][du]' pattern, got: https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1796860005/ei/BZQZa6jTF4aQssUPntWa0Qw/ip/2409:40c2:124e:1aa4:7a6:fa32:f50e:5719/id/R8MRTG0pYdc.54/itag/230/source/yt_live_broadcast/requiressl/yes/ratebypass/yes/live/1/sgovp/gir%3Dyes%3Bitag%3D134/rqh/1/hls_chunk_host/rr4---sn-gwpa-2o9s.googlevideo.com/xpc/EgVo2aDSNQ%3D%3D/playlist_duration/30/manifest_duration/30/bui/AZIlyCh1dZR8Og-L9lgN1V03eqJ1sEkV0fl5v09RjHLZP_Nju87bk5tHm-w7xoLhdk4gYveTTQoS9DK5/spc/nfZ8ZtuA1l79pdkaa6rtoKgIsHfOFgB7Ya9M85aQxLfZh5SqLKAIi2OFue-0/vprv/1/reg/0/playlist_type/DVR/initcwndbps/455375/met/1796838405,/mh/1a/mm/44/mn/sn-gwpa-2o9s/ms/lva/mv/m/mvi/4/pl/48/rms/lva,lva/dover/13/pacing/0/epbp/1/short_key/1/keepalive/yes/fexp/51565116,52390982/mt/1796837848/sparams/expire,ei,ip,id,itag,source,requiressl,ratebypass,live,sgovp,rqh,xpc,playlist_duration,manifest_duration,bui,spc,vprv,reg,playlist_type/sig/AE0s2JYwRgIhAN6-MXDa5mz6kXG7VcW9lrMBa8s1er_jqezRYmEa8gsiAiEAzu1Te04Q4FaZXpvRDL5C3gsmyLKZq1JYqeHsqPfK8oE%3D/lsparams/hls_chunk_host,initcwndbps,met,mh,mm,mn,ms,mv,mvi,pl,rms/lsig/APaTxxMwRAIgCRpDzSPa4-kGJ3lZpVFdRmH9VZxBgDAl-mWKjh-2ziQCIGUSXWTh6KaWBhfhgudZUogeLyQoS33mTw2nMO0CLBjl/playlist/index.m3u8 in function 'icvExtractPattern'
+
+
+Traceback (most recent call last):
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 351, in <module>
+    main()
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 167, in main
+    assert cap.isOpened(), "Could not open video/stream: " + str(video_path)
+AssertionError: Could not open video/stream: https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1796860005/ei/BZQZa6jTF4aQssUPntWa0Qw/ip/2409:40c2:124e:1aa4:7a6:fa32:f50e:5719/id/R8MRTG0pYdc.54/itag/230/source/yt_live_broadcast/requiressl/yes/ratebypass/yes/live/1/sgovp/gir%3Dyes%3Bitag%3D134/rqh/1/hls_chunk_host/rr4---sn-gwpa-2o9s.googlevideo.com/xpc/EgVo2aDSNQ%3D%3D/playlist_duration/30/manifest_duration/30/bui/AZIlyCh1dZR8Og-L9lgN1V03eqJ1sEkV0fl5v09RjHLZP_Nju87bk5tHm-w7xoLhdk4gYveTTQoS9DK5/spc/nfZ8ZtuA1l79pdkaa6rtoKgIsHfOFgB7Ya9M85aQxLfZh5SqLKAIi2OFue-0/vprv/1/reg/0/playlist_type/DVR/initcwndbps/455375/met/1796838405,/mh/1a/mm/44/mn/sn-gwpa-2o9s/ms/lva/mv/m/mvi/4/pl/48/rms/lva,lva/dover/13/pacing/0/epbp/1/short_key/1/keepalive/yes/fexp/51565116,52390982/mt/1796837848/sparams/expire,ei,ip,id,itag,source,requiressl,ratebypass,live,sgovp,rqh,xpc,playlist_duration,manifest_duration,bui,spc,vprv,reg,playlist_type/sig/AE0s2JYwRgIhAN6-MXDa5mz6kXG7VcW9lrMBa8s1er_jqezRYmEa8gsiAiEAzu1Te04Q4FaZXpvRDL5C3gsmyLKZq1JYqeHsqPfK8oE%3D/lsparams/hls_chunk_host,initcwndbps,met,mh,mm,mn,ms,mv,mvi,pl,rms/lsig/APaTxxMwRAIgCRpDzSPa4-kGJ3lZpVFdRmH9VZxBgDAl-mWKjh-2ziQCIGUSXWTh6KaWBhfhgudZUogeLyQoS33mTw2nMO0CLBjl/playlist/index.m3u8
+
+Make --live Initial Open Retry Instead of Crashing Immediately
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+
+old_open = """    cap = open_capture(video_path)
+    assert cap.isOpened(), "Could not open video/stream: " + str(video_path)"""
+
+new_open = """    cap = open_capture(video_path)
+    init_retries = 0
+    while not cap.isOpened():
+        if not args.live:
+            assert False, "Could not open video/stream: " + str(video_path)
+        init_retries += 1
+        if args.max_reconnects > 0 and init_retries > args.max_reconnects:
+            raise RuntimeError(f"Could not open live stream after {args.max_reconnects} retries: {video_path}")
+        print(f"Initial stream open failed; sleeping {args.reconnect_sec}s before retry #{init_retries}...")
+        cap.release()
+        time.sleep(max(0.1, args.reconnect_sec))
+        cap = open_capture(video_path)"""
+
+assert old_open in src, "open_capture assert block not found"
+src = src.replace(old_open, new_open, 1)
+open(path, "w", encoding="utf-8").write(src)
+print("Updated initial live open to retry cleanly.")
+' && .venv_cv/bin/python -m py_compile temp/run_table_telemetry.py && echo "Syntax OK"
+Updated initial live open to retry cleanly.
+Syntax OK
+
+
+.venv_cv/bin/python temp/run_table_telemetry.py \
+  --preset clip8 \
+  --weights yolov8n.pt \
+  --live \
+  --sample-sec 1.0 \
+  --confirm-samples 3 \
+  --heartbeat-sec 15.0 \
+  --reconnect-sec 3.0 \
+  --max-reconnects 3
+  Weights: yolov8n.pt | Video: temp/clip8_t3_departure.mp4 | Post: False | Live: True
+t= 1.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0) | conf=(0, 0, 0, 0, 0)
+Dry-run throttled @ t= 1.9s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.95}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.95}, {"reason": "initial_or_change", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.95}, {"reason": "initial_or_change", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.95}, {"reason": "initial_or_change", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.95}]
+t= 2.1s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(0, 0, 0, 0, 0)
+t= 3.2s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 1, 0, 0)
+Dry-run throttled @ t= 3.2s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.24}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.24}, {"reason": "initial_or_change", "tableCode": "T3", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.24}]
+t= 4.4s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 1, 0, 0)
+t= 5.7s | raw=(2, 3, 0, 0, 1) | smooth=(2, 1, 1, 0, 0) | conf=(2, 1, 1, 0, 0)
+Dry-run throttled @ t= 5.7s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 5.72}]
+t= 6.8s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t= 6.8s: [{"reason": "initial_or_change", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.77}]
+t= 8.0s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=12.1s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=13.3s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=14.5s | raw=(3, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+Dry-run throttled @ t=14.5s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 14.47}]
+t=15.7s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+t=16.8s | raw=(2, 2, 0, 0, 1) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=16.8s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 16.81}]
+t=18.0s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=18.0s: [{"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 17.96}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 17.96}]
+t=19.1s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=19.1s: [{"reason": "heartbeat", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 19.1}]
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=23.3s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=23.3s: [{"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 23.34}]
+t=24.4s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=25.7s | raw=(3, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+Dry-run throttled @ t=25.7s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 25.72}]
+t=26.8s | raw=(2, 2, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+t=28.0s | raw=(2, 2, 0, 0, 1) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+Dry-run throttled @ t=28.0s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 27.99}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 27.99}]
+t=29.1s | raw=(2, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+t=30.3s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=30.3s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 30.32}]
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=34.5s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=34.5s: [{"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 34.5}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 34.5}]
+t=35.7s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+Dry-run throttled @ t=35.7s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 35.67}]
+t=36.8s | raw=(3, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+t=38.0s | raw=(3, 2, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+t=39.1s | raw=(2, 1, 0, 0, 1) | smooth=(3, 1, 0, 0, 0) | conf=(3, 1, 0, 0, 0)
+Dry-run throttled @ t=39.1s: [{"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 39.13}]
+t=40.3s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=40.3s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 40.28}]
+t=41.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=45.6s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=45.6s: [{"reason": "heartbeat", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 45.65}]
+t=46.8s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=48.0s | raw=(3, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+Dry-run throttled @ t=48.0s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 48.04}]
+t=49.2s | raw=(2, 2, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+t=50.3s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=50.3s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 50.26}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 50.26}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 50.26}]
+^CTraceback (most recent call last):
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 361, in <module>
+    main()
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 313, in main
+    time.sleep(sleep_for)
+KeyboardInterrupt
+
+If you're happy with how it behaves today, you can skip it and move straight to your next step (like testing --post on a short run or preparing your Colab dataset). If you do want cleaner logs when stopping live runs, here is how to add it:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+
+marker = "    except KeyboardInterrupt:"
+idx = src.rfind(marker)
+assert idx != -1, "except KeyboardInterrupt not found"
+
+clean_tail = """    except KeyboardInterrupt:
+        print("\\nStopped telemetry loop.")
+"""
+
+open(path, "w", encoding="utf-8").write(src[:idx] + clean_tail)
+print("Repaired KeyboardInterrupt handler.")
+' && .venv_cv/bin/python -m py_compile temp/run_table_telemetry.py && echo "Syntax OK"
+Repaired KeyboardInterrupt handler.
+Syntax OK

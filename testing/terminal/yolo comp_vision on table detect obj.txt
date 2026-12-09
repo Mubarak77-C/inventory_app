@@ -6204,3 +6204,30 @@ POST T2 -> HTTP 200 | {"ok":true,"table":{"id":75,"table_code":"T2","display_nam
 POST T3 -> HTTP 200 | {"ok":true,"table":{"id":76,"table_code":"T3","display_name":"Table 3","grid_row":1,"grid_col":3,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T11:47:02.114Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.567,"y":0},"updated_at":"2026-12-09T11:47:02.113Z"}}
 POST T4 -> HTTP 200 | {"ok":true,"table":{"id":77,"table_code":"T4","display_name":"Table 4","grid_row":2,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0.425},"updated_at":"2026-12-09T11:47:02.127Z"}}
 POST T5 -> HTTP 200 | {"ok":true,"table":{"id":78,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0.425},"updated_at":"2026-12-09T11:47:02.143Z"}}
+
+###
+"testing a departure / leaving-table scenario next, or look at how run_table_telemetry.py"
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+cat temp/run_table_telemetry.py && \
+echo "=== Backend route ===" && \
+grep -rn "table-telemetry" src/ server/ routes/ 2>/dev/null || find . -maxdepth 3 -name "*telemetry*" -o -name "*table*"
+
+=== Backend route ===
+routes/tableRouter.js:13:router.post("/api/cv/table-telemetry", tableController.ingestCvTelemetry);
+./controllers/tableController.js
+./views/tableReservation.ejs
+./testing/terminal/Printable invoice header main footer.txt
+./testing/terminal/yolo comp_vision on table detect obj.txt
+./temp/clip4_one_table_8_seated.mp4
+./temp/clip6_top_4tables_seated_3s.mp4
+./temp/clip1_empty_tables_top.mp4
+./temp/clip2_one_table_seated.mp4
+./temp/clip_complex_timelapse_tables.mp4
+./temp/clip5_two_tables_waiter_serve.mp4
+./temp/run_table_telemetry.py
+./db/migrations/010_order_type_table_discount_gst.sql
+./node_modules/xtend/mutable.js
+./node_modules/xtend/immutable.js
+./node_modules/connect-pg-simple/table.sql
+./models/tableModel.js
+./routes/tableRouter.js

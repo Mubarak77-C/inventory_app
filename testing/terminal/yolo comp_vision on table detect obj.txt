@@ -7085,3 +7085,232 @@ STREAM_URL="$(.venv_cv/bin/yt-dlp -g -f "best[height<=720]/best" "<YOUTUBE_LIVE_
   --max-reconnects 5
 
    No such file or directory
+
+   Install yt-dlp in .venv_cv (or Check System yt-dlp)
+
+Run this to check if yt-dlp exists on your system or install it into .venv_cv
+Install yt-dlp in .venv_cv (or Check System yt-dlp)
+
+Run this to check if yt-dlp exists on your system or install it into .venv_cv
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+(command -v yt-dlp || .venv_cv/bin/pip install -q yt-dlp) && \
+.venv_cv/bin/yt-dlp --version
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+YT_URL="https://www.youtube.com/live/R8MRTG0pYdc?si=cRiEpMsyFXeSzWVU" && \
+STREAM_URL="$(.venv_cv/bin/yt-dlp -g -f 'best[height<=720]/best' "$YT_URL")" && \
+echo "Resolved stream URL length: ${#STREAM_URL}" && \
+.venv_cv/bin/python temp/run_table_telemetry.py \
+  --preset clip7 \
+  --video "$STREAM_URL" \
+  --live \
+  --sample-sec 1.5 \
+  --confirm-samples 3 \
+  --heartbeat-sec 20.0 \
+  --reconnect-sec 5.0 \
+  --max-reconnects 5
+  Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above
+WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one
+ERROR: [youtube] R8MRTG0pYdc: Requested format is not available. Use --list-formats for a list of available formats
+
+eprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above
+WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one
+ERROR: [youtube] R8MRTG0pYdc: Requested format is not available. Use --list-formats for a list of available formats
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/yt-dlp -F "https://www.youtube.com/live/R8MRTG0pYdc?si=cRiEpMsyFXeSzWVU"
+
+Deprecated Feature: Support for Python version 3.10 has been deprecated. Please update to Python 3.11 or above
+[youtube] Extracting URL: https://www.youtube.com/live/R8MRTG0pYdc?si=cRiEpMsyFXeSzWVU
+[youtube] R8MRTG0pYdc: Downloading webpage
+WARNING: [youtube] No supported JavaScript runtime could be found. Only deno is enabled by default; to use another runtime add  --js-runtimes RUNTIME[:PATH]  to your command/config. YouTube extraction without a JS runtime has been deprecated, and some formats may be missing. See  https://github.com/yt-dlp/yt-dlp/wiki/EJS  for details on installing one
+[youtube] R8MRTG0pYdc: Downloading visionos player API JSON
+[youtube] R8MRTG0pYdc: Downloading m3u8 information
+[info] Available formats for R8MRTG0pYdc:
+ID  EXT RESOLUTION FPS │   TBR PROTO │ VCODEC        VBR ACODEC     MORE INFO
+─────────────────────────────────────────────────────────────────────────────────
+233 mp4 audio only     │       m3u8  │ audio only        unknown    Default, low
+234 mp4 audio only     │       m3u8  │ audio only        unknown    Default, high
+269 mp4 256x144     15 │  269k m3u8  │ avc1.42C00B  269k video only
+229 mp4 426x240     30 │  507k m3u8  │ avc1.4D4015  507k video only
+230 mp4 640x360     30 │  962k m3u8  │ avc1.4D401E  962k video only
+231 mp4 854x480     30 │ 1283k m3u8  │ avc1.4D401F 1283k video only
+311 mp4 1280x720    60 │ 2922k m3u8  │ avc1.4D4020 2922k video only
+312 mp4 1920x1080   60 │ 5553k m3u8  │ avc1.64002A 5553k video only
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python temp/run_table_telemetry.py \
+  --preset clip8 \
+  --live \
+  --sample-sec 1.0 \
+  --confirm-samples 3 \
+  --heartbeat-sec 15.0 \
+  --reconnect-sec 3.0 \
+    --max-reconnects 3
+Weights: runs/detect/temp/runs_restaurant_cv/exp2/weights/best.pt | Video: temp/clip8_t3_departure.mp4 | Post: False | Live: True
+t= 2.0s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(0, 0, 0, 0, 0)
+Dry-run throttled @ t= 2.0s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.99}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.99}, {"reason": "initial_or_change", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.99}, {"reason": "initial_or_change", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.99}, {"reason": "initial_or_change", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.99}]
+t= 2.2s | raw=(1, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(0, 0, 0, 0, 0)
+t= 3.3s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t= 3.3s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.27}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.27}]
+t= 4.4s | raw=(1, 1, 0, 0, 1) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t= 4.4s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 4.43}]
+t= 5.5s | raw=(1, 1, 0, 0, 0) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+t= 6.7s | raw=(2, 2, 0, 0, 0) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+t= 8.2s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t= 8.2s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 8.22}]
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=12.1s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=13.2s | raw=(1, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=14.3s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=15.8s | raw=(1, 1, 0, 0, 1) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=15.8s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 15.85}]
+t=16.8s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=16.8s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 16.82}]
+t=17.9s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=17.9s: [{"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 17.93}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 17.93}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 17.93}]
+t=19.0s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=19.0s: [{"reason": "heartbeat", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 19.01}]
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=23.1s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=24.3s | raw=(1, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=25.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=26.6s | raw=(1, 1, 0, 0, 1) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=26.6s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 26.6}]
+t=27.7s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=27.7s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 27.67}]
+t=28.8s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=30.0s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=34.1s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=34.1s: [{"reason": "heartbeat", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 34.1}, {"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 34.1}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 34.1}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 34.1}]
+t=35.2s | raw=(1, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=36.3s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=37.5s | raw=(1, 2, 0, 0, 1) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=37.5s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 37.48}]
+t=38.6s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=38.6s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 38.64}]
+t=39.8s | raw=(2, 2, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+Dry-run throttled @ t=39.8s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 39.76}]
+t=40.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=40.9s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 40.86}]
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=45.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=46.1s | raw=(1, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=47.2s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 1, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=48.3s | raw=(1, 2, 0, 0, 1) | smooth=(1, 1, 1, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=48.3s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 48.34}]
+t=49.5s | raw=(2, 0, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+Dry-run throttled @ t=49.5s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 49.47}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 49.47}, {"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 49.47}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 49.47}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 49.47}]
+t=50.6s | raw=(2, 2, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+t=51.8s | raw=(1, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=56.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=56.0s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 56.01}]
+t=57.1s | raw=(1, 1, 0, 0, 0) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=57.1s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 57.11}]
+t=58.2s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=58.2s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 58.25}]
+t=59.3s | raw=(1, 1, 0, 0, 1) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=59.3s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 59.34}]
+t=60.5s | raw=(2, 0, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=60.5s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 60.45}]
+t=61.6s | raw=(2, 2, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+Dry-run throttled @ t=61.6s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 61.65}]
+t=62.7s | raw=(1, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=67.0s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 0, 0, 0) | conf=(3, 1, 0, 0, 0)
+Dry-run throttled @ t=67.0s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 66.97}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 66.97}, {"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 66.97}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 66.97}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 66.97}]
+t=68.1s | raw=(1, 1, 1, 0, 0) | smooth=(1, 1, 1, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=68.1s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 68.14}]
+t=69.3s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+Dry-run throttled @ t=69.3s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 69.27}]
+t=70.5s | raw=(1, 0, 0, 0, 1) | smooth=(1, 1, 1, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=70.5s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 70.45}]
+t=71.6s | raw=(2, 0, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=71.6s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 71.58}]
+t=72.7s | raw=(2, 2, 0, 0, 0) | smooth=(2, 0, 0, 0, 0) | conf=(2, 0, 0, 0, 0)
+Dry-run throttled @ t=72.7s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 72.7}]
+t=73.8s | raw=(2, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 0, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=77.9s | raw=(3, 1, 2, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 0, 0, 0, 0)
+t=79.1s | raw=(1, 1, 0, 0, 0) | smooth=(3, 1, 0, 0, 0) | conf=(3, 1, 0, 0, 0)
+Dry-run throttled @ t=79.1s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 79.08}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 79.08}]
+t=80.3s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 0, 0, 0) | conf=(3, 1, 0, 0, 0)
+t=81.5s | raw=(1, 0, 0, 0, 1) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=81.5s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 81.45}]
+t=82.6s | raw=(2, 0, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=82.6s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 82.58}, {"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 82.58}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 82.58}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 82.58}]
+t=83.8s | raw=(2, 2, 0, 0, 0) | smooth=(2, 0, 0, 0, 0) | conf=(2, 0, 0, 0, 0)
+Dry-run throttled @ t=83.8s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 83.76}]
+t=84.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 0, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=89.2s | raw=(3, 1, 2, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 0, 0, 0, 0)
+t=90.3s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=90.3s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 90.33}]
+t=91.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=92.6s | raw=(1, 0, 0, 0, 1) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=93.8s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 1) | conf=(2, 1, 0, 0, 0)
+t=95.0s | raw=(3, 2, 0, 0, 0) | smooth=(3, 2, 0, 0, 1) | conf=(3, 2, 0, 0, 0)
+Dry-run throttled @ t=95.0s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 94.95}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 94.95}]
+t=96.1s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 1) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=96.1s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 96.11}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 96.11}]
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=100.3s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 0, 0, 0) | conf=(3, 1, 0, 0, 0)
+Dry-run throttled @ t=100.3s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 100.33}, {"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 100.33}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 100.33}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 100.33}]
+t=101.4s | raw=(1, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+t=102.6s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0) | conf=(3, 1, 0, 0, 0)
+t=103.8s | raw=(1, 1, 0, 0, 1) | smooth=(1, 1, 1, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=103.8s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 103.79}]
+t=105.0s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=105.0s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 104.95}]
+t=106.0s | raw=(2, 2, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+Dry-run throttled @ t=106.0s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 106.05}]
+t=107.2s | raw=(2, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 0) | conf=(2, 2, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=111.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=111.4s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 111.41}]
+t=112.6s | raw=(1, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=113.8s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=114.9s | raw=(1, 1, 0, 0, 1) | smooth=(1, 1, 0, 0, 0) | conf=(1, 1, 0, 0, 0)
+Dry-run throttled @ t=114.9s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 114.93}]
+t=116.0s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=116.0s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 116.05}, {"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 116.05}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 116.05}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 116.05}]
+t=117.2s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=118.3s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=122.6s | raw=(1, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=123.7s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=124.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=126.0s | raw=(0, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=127.3s | raw=(2, 4, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=127.3s: [{"reason": "heartbeat", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 127.26}]
+t=128.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=129.5s | raw=(1, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Stream read failed; sleeping 3.0s before reconnect #1...
+t=133.7s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+Dry-run throttled @ t=133.7s: [{"reason": "heartbeat", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 133.65}, {"reason": "heartbeat", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 133.65}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 133.65}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 133.65}]
+t=134.8s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+t=136.0s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0) | conf=(2, 1, 0, 0, 0)
+^CTraceback (most recent call last):
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 351, in <module>
+    main()
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 303, in main
+    time.sleep(sleep_for)
+KeyboardInterrupt
+
+
+Try One of Those m3u8 Formats in Dry-Run Mode First (--post Omitted)
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+YT_URL="https://www.youtube.com/live/R8MRTG0pYdc?si=cRiEpMsyFXeSzWVU" && \
+STREAM_URL="$(.venv_cv/bin/yt-dlp -g -f 230 "$YT_URL")" && \
+echo "Stream URL ready (len=${#STREAM_URL})" && \
+.venv_cv/bin/python temp/run_table_telemetry.py \
+  --preset clip7 \
+  --video "$STREAM_URL" \
+  --weights yolov8n.pt \
+  --live \
+  --sample-sec 1.5 \
+  --confirm-samples 3 \
+  --heartbeat-sec 20.0 \
+  --reconnect-sec 5.0 \
+  --max-reconnects 5

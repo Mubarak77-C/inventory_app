@@ -6361,3 +6361,290 @@ POST T4 -> HTTP 200 | {"ok":true,"table":{"id":77,"table_code":"T4","display_nam
 POST T5 -> HTTP 200 | {"ok":true,"table":{"id":78,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0.425},"updated_at":"2026-12-09T12:28:44.706Z"}}
 
 That worked cleanly: T3 dropped from smooth=1 to smooth=0 across 4.4s–6.9s (occupantCount: 0), and ingestCvTelemetry automatically transitioned T3 in PostgreSQL from OCCUPIED to NEEDS_CLEANING (HTTP 200) with needs_cleaning_since set and occupant_count: 0
+###
+State-Change Throttling + Live-Safe Stream Loop
+Right now, run_table_telemetry.py posts all tables at the end of a clip (--post). For live streams or longer runs without flooding your Node server or PostgreSQL:
+
+Add State-Change + Heartbeat Throttling to temp/run_table_telemetry.py
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+
+old_arg = """    parser.add_argument("--sample-sec", type=float, default=None)"""
+new_arg = """    parser.add_argument("--sample-sec", type=float, default=None)
+    parser.add_argument("--heartbeat-sec", type=float, default=15.0, help="Max seconds between posts for unchanged table state")"""
+assert old_arg in src, "sample-sec arg not found"
+src = src.replace(old_arg, new_arg, 1)
+
+old_init = """    hist = {name: deque(maxlen=3) for name in zones}
+    smooth = {name: 0 for name in zones}
+    empty_streak = {name: 0 for name in zones}"""
+new_init = """    hist = {name: deque(maxlen=3) for name in zones}
+    smooth = {name: 0 for name in zones}
+    empty_streak = {name: 0 for name in zones}
+    last_posted_occ = {name: None for name in zones}
+    last_posted_ts = {name: None for name in zones}"""
+assert old_init in src, "state init block not found"
+src = src.replace(old_init, new_init, 1)
+
+old_post = """    payloads = []
+    for zname in zones:
+        occ = max(0, min(50, int(smooth[zname])))
+        payloads.append({
+            "tableCode": zname,
+            "occupantCount": occ,
+            "status": "OCCUPIED" if occ > 0 else "FREE",
+            "sourceClip": os.path.basename(video_path),
+            "timestampSec": last_timestamp,
+        })
+
+    if not args.post:
+        print("Dry-run payloads:", json.dumps(payloads))
+        return
+
+    for item in payloads:
+        t_code = item["tableCode"]
+        try:
+            code, body = post_single_table(args.api_url, secret, item)
+            print(f"POST {t_code} -> HTTP {code} | {body}")
+        except urllib.error.HTTPError as err:
+            err_body = err.read().decode("utf-8", errors="replace")
+            print(f"POST {t_code} failed -> HTTP {err.code} | {err_body}")
+        except Exception as exc:
+            print(f"POST {t_code} error:", exc)"""
+
+new_post = """    # Emit throttled telemetry at each sampled timestamp (state change or heartbeat)
+    def flush_telemetry(ts_val, force_all=False):
+        emitted = []
+        for zname in zones:
+            occ = max(0, min(50, int(smooth[zname])))
+            prev_occ = last_posted_occ[zname]
+            prev_ts = last_posted_ts[zname]
+            changed = (prev_occ is None) or (occ != prev_occ)
+            due_heartbeat = (prev_ts is None) or ((ts_val - prev_ts) >= args.heartbeat_sec)
+
+            if not (force_all or changed or due_heartbeat):
+                continue
+
+            reason = "initial_or_change" if changed else ("heartbeat" if due_heartbeat else "flush")
+            payload = {
+                "tableCode": zname,
+                "occupantCount": occ,
+                "status": "OCCUPIED" if occ > 0 else "FREE",
+                "sourceClip": os.path.basename(video_path),
+                "timestampSec": ts_val,
+            }
+            emitted.append((zname, reason, payload))
+            last_posted_occ[zname] = occ
+            last_posted_ts[zname] = ts_val
+
+        if not emitted:
+            return
+
+        if not args.post:
+            print(f"Dry-run throttled @ t={ts_val:4.1f}s:", json.dumps([{"reason": r, **p} for _, r, p in emitted]))
+            return
+
+        for t_code, reason, item in emitted:
+            try:
+                code, body = post_single_table(args.api_url, secret, item)
+                print(f"POST {t_code} ({reason}, occ={item[\x27occupantCount\x27]}) -> HTTP {code} | {body}")
+            except urllib.error.HTTPError as err:
+                err_body = err.read().decode("utf-8", errors="replace")
+                print(f"POST {t_code} ({reason}) failed -> HTTP {err.code} | {err_body}")
+            except Exception as exc:
+                print(f"POST {t_code} ({reason}) error:", exc)"""
+
+assert old_post in src, "post block not found"
+src = src.replace(old_post, new_post, 1)
+
+old_ts_log = """            last_timestamp = round(frame_idx / fps, 2)
+            raw_tuple = tuple(raw_counts[z] for z in zones)
+            smooth_tuple = tuple(smooth[z] for z in zones)
+            print(f"t={last_timestamp:4.1f}s | raw={raw_tuple} | smooth={smooth_tuple}")"""
+
+new_ts_log = """            last_timestamp = round(frame_idx / fps, 2)
+            raw_tuple = tuple(raw_counts[z] for z in zones)
+            smooth_tuple = tuple(smooth[z] for z in zones)
+            print(f"t={last_timestamp:4.1f}s | raw={raw_tuple} | smooth={smooth_tuple}")
+            flush_telemetry(last_timestamp, force_all=False)"""
+
+assert old_ts_log in src, "timestamp log block not found"
+src = src.replace(old_ts_log, new_ts_log, 1)
+
+open(path, "w", encoding="utf-8").write(src)
+print("Added state-change + heartbeat throttling to temp/run_table_telemetry.py.")
+'
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+
+old_arg = """    parser.add_argument("--sample-sec", type=float, default=None)"""
+new_arg = """    parser.add_argument("--sample-sec", type=float, default=None)
+    parser.add_argument("--heartbeat-sec", type=float, default=15.0, help="Max seconds between posts for unchanged table state")"""
+assert old_arg in src, "sample-sec arg not found"
+src = src.replace(old_arg, new_arg, 1)
+
+old_init = """    hist = {name: deque(maxlen=3) for name in zones}
+'temp/run_table_telemetry.py.")rtbeat throttling to
+Added state-change + heartbeat throttling to temp/run_table_telemetry.py.
+
+Run Dry-Run First, Then Post clip8 With --heartbeat-sec 3.0
+First run without --post to see which tables emit on initial state, when T3 emits on initial_or_change (1 -> 0), and when unchanged tables emit on heartbeat every 3.0s:
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip8 --weights yolov8n.pt --heartbeat-sec 3.0
+--weights yolov8n.pt --heartbeat-sec 3.0
+Weights: yolov8n.pt | Video: temp/clip8_t3_departure.mp4 | Post: False
+t= 0.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+Traceback (most recent call last):
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 296, in <module>
+    main()
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 211, in main
+    flush_telemetry(last_timestamp, force_all=False)
+UnboundLocalError: local variable 'flush_telemetry' referenced before assignment
+
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip8 --weights yolov8n.pt --heartbeat-sec 3.0 --post
+Weights: yolov8n.pt | Video: temp/clip8_t3_departure.mp4 | Post: True
+t= 0.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+Traceback (most recent call last):
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 296, in <module>
+    main()
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 211, in main
+    flush_telemetry(last_timestamp, force_all=False)
+UnboundLocalError: local variable 'flush_telemetry' referenced before assignment
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+
+fn_def = """    def flush_telemetry(ts_val, force_all=False):
+        emitted = []
+        for zname in zones:
+            occ = max(0, min(50, int(smooth[zname])))
+            prev_occ = last_posted_occ[zname]
+            prev_ts = last_posted_ts[zname]
+            changed = (prev_occ is None) or (occ != prev_occ)
+            due_heartbeat = (prev_ts is None) or ((ts_val - prev_ts) >= args.heartbeat_sec)
+
+            if not (force_all or changed or due_heartbeat):
+                continue
+
+            reason = "initial_or_change" if changed else ("heartbeat" if due_heartbeat else "flush")
+            payload = {
+                "tableCode": zname,
+                "occupantCount": occ,
+                "status": "OCCUPIED" if occ > 0 else "FREE",
+                "sourceClip": os.path.basename(video_path),
+                "timestampSec": ts_val,
+            }
+            emitted.append((zname, reason, payload))
+            last_posted_occ[zname] = occ
+            last_posted_ts[zname] = ts_val
+
+        if not emitted:
+            return
+
+        if not args.post:
+            print(f"Dry-run throttled @ t={ts_val:4.1f}s:", json.dumps([{"reason": r, **p} for _, r, p in emitted]))
+            return
+
+        for t_code, reason, item in emitted:
+            try:
+                code, body = post_single_table(args.api_url, secret, item)
+                print(f"POST {t_code} ({reason}, occ={item[\x27occupantCount\x27]}) -> HTTP {code} | {body}")
+            except urllib.error.HTTPError as err:
+                err_body = err.read().decode("utf-8", errors="replace")
+                print(f"POST {t_code} ({reason}) failed -> HTTP {err.code} | {err_body}")
+            except Exception as exc:
+                print(f"POST {t_code} ({reason}) error:", exc)
+"""
+
+assert fn_def in src, "flush_telemetry definition not found"
+src = src.replace(fn_def, "", 1)
+
+loop_marker = "    while True:"
+assert loop_marker in src, "while True not found"
+src = src.replace(loop_marker, fn_def + "\n" + loop_marker, 1)
+
+open(path, "w", encoding="utf-8").write(src)
+print("Moved flush_telemetry above the loop.")
+'
+Moved flush_telemetry above the loop.
+python -m py_compile temp/run_table_telemetry.py
+Command 'python' not found, did you mean:
+  command 'python3' from deb python3
+  command 'python' from deb python-is-python3
+
+  .venv_cv/bin/python temp/run_table_telemetry.py --preset clip8 --weights yolov8n.pt --heartbeat-sec 3.0
+
+  Weights: yolov8n.pt | Video: temp/clip8_t3_departure.mp4 | Post: False
+t= 0.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+Dry-run throttled @ t= 0.0s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 0.0}, {"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 0.0}, {"reason": "initial_or_change", "tableCode": "T3", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 0.0}, {"reason": "initial_or_change", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 0.0}, {"reason": "initial_or_change", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 0.0}]
+t= 0.5s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.0s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.5s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+Dry-run throttled @ t= 1.5s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 3, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 1.47}]
+t= 2.0s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.5s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.9s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 3.4s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+Dry-run throttled @ t= 3.4s: [{"reason": "heartbeat", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.43}, {"reason": "heartbeat", "tableCode": "T3", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.43}, {"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.43}, {"reason": "heartbeat", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.43}]
+t= 3.9s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 1, 0, 0)
+Dry-run throttled @ t= 3.9s: [{"reason": "initial_or_change", "tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 3.92}]
+t= 4.4s | raw=(2, 2, 0, 0, 1) | smooth=(2, 1, 0, 0, 1)
+Dry-run throttled @ t= 4.4s: [{"reason": "initial_or_change", "tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 4.42}, {"reason": "initial_or_change", "tableCode": "T5", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 4.42}]
+t= 4.9s | raw=(2, 2, 0, 0, 0) | smooth=(2, 2, 0, 0, 1)
+Dry-run throttled @ t= 4.9s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 4.91}]
+t= 5.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 1)
+t= 5.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+Dry-run throttled @ t= 5.9s: [{"reason": "initial_or_change", "tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 5.89}, {"reason": "initial_or_change", "tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 5.89}]
+t= 6.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0)
+Dry-run throttled @ t= 6.9s: [{"reason": "heartbeat", "tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}]
+
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip8 --weights yolov8n.pt --heartbeat-sec 3.0 --post
+Weights: yolov8n.pt | Video: temp/clip8_t3_departure.mp4 | Post: True
+t= 0.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+POST T1 (initial_or_change, occ=2) -> HTTP 200 | {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-09T17:08:15.013Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-09T17:08:15.012Z"}}
+POST T2 (initial_or_change, occ=1) -> HTTP 200 | {"ok":true,"table":{"id":75,"table_code":"T2","display_name":"Table 2","grid_row":1,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T17:08:15.041Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0},"updated_at":"2026-12-09T17:08:15.041Z"}}
+POST T3 (initial_or_change, occ=1) -> HTTP 200 | {"ok":true,"table":{"id":76,"table_code":"T3","display_name":"Table 3","grid_row":1,"grid_col":3,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T17:08:15.055Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.567,"y":0},"updated_at":"2026-12-09T17:08:15.052Z"}}
+POST T4 (initial_or_change, occ=0) -> HTTP 200 | {"ok":true,"table":{"id":77,"table_code":"T4","display_name":"Table 4","grid_row":2,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0.425},"updated_at":"2026-12-09T17:08:15.065Z"}}
+POST T5 (initial_or_change, occ=0) -> HTTP 200 | {"ok":true,"table":{"id":78,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0.425},"updated_at":"2026-12-09T17:08:15.078Z"}}
+t= 0.5s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.0s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.5s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+POST T1 (initial_or_change, occ=3) -> HTTP 200 | {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-09T17:08:15.013Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-09T17:08:15.536Z"}}
+t= 2.0s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.5s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.9s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 3.4s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+POST T2 (heartbeat, occ=1) -> HTTP 200 | {"ok":true,"table":{"id":75,"table_code":"T2","display_name":"Table 2","grid_row":1,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T17:08:15.041Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0},"updated_at":"2026-12-09T17:08:16.092Z"}}
+POST T3 (heartbeat, occ=1) -> HTTP 200 | {"ok":true,"table":{"id":76,"table_code":"T3","display_name":"Table 3","grid_row":1,"grid_col":3,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T17:08:15.055Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.567,"y":0},"updated_at":"2026-12-09T17:08:16.103Z"}}
+POST T4 (heartbeat, occ=0) -> HTTP 200 | {"ok":true,"table":{"id":77,"table_code":"T4","display_name":"Table 4","grid_row":2,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0.425},"updated_at":"2026-12-09T17:08:16.116Z"}}
+POST T5 (heartbeat, occ=0) -> HTTP 200 | {"ok":true,"table":{"id":78,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0.425},"updated_at":"2026-12-09T17:08:16.127Z"}}
+t= 3.9s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 1, 0, 0)
+POST T1 (initial_or_change, occ=2) -> HTTP 200 | {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-09T17:08:15.013Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-09T17:08:16.307Z"}}
+t= 4.4s | raw=(2, 2, 0, 0, 1) | smooth=(2, 1, 0, 0, 1)
+POST T3 (initial_or_change, occ=0) -> HTTP 200 | {"ok":true,"table":{"id":76,"table_code":"T3","display_name":"Table 3","grid_row":1,"grid_col":3,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"NEEDS_CLEANING","occupant_count":0,"seated_at":"2026-12-09T17:08:15.055Z","waiter_acknowledged_at":null,"needs_cleaning_since":"2026-12-09T17:08:16.450Z","camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.567,"y":0},"updated_at":"2026-12-09T17:08:16.449Z"}}
+POST T5 (initial_or_change, occ=1) -> HTTP 200 | {"ok":true,"table":{"id":78,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T17:08:16.471Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0.425},"updated_at":"2026-12-09T17:08:16.470Z"}}
+t= 4.9s | raw=(2, 2, 0, 0, 0) | smooth=(2, 2, 0, 0, 1)
+POST T2 (initial_or_change, occ=2) -> HTTP 200 | {"ok":true,"table":{"id":75,"table_code":"T2","display_name":"Table 2","grid_row":1,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-09T17:08:15.041Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0},"updated_at":"2026-12-09T17:08:16.604Z"}}
+t= 5.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 1)
+t= 5.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+POST T2 (initial_or_change, occ=1) -> HTTP 200 | {"ok":true,"table":{"id":75,"table_code":"T2","display_name":"Table 2","grid_row":1,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T17:08:15.041Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0},"updated_at":"2026-12-09T17:08:16.874Z"}}
+POST T5 (initial_or_change, occ=0) -> HTTP 200 | {"ok":true,"table":{"id":78,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"NEEDS_CLEANING","occupant_count":0,"seated_at":"2026-12-09T17:08:16.471Z","waiter_acknowledged_at":null,"needs_cleaning_since":"2026-12-09T17:08:16.887Z","camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0.425},"updated_at":"2026-12-09T17:08:16.886Z"}}
+t= 6.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0)
+POST T4 (heartbeat, occ=0) -> HTTP 200 | {"ok":true,"table":{"id":77,"table_code":"T4","display_name":"Table 4","grid_row":2,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0.425},"updated_at":"2026-12-09T17:08:17.161Z"}}
+
+State-change + heartbeat throttling is now live and verified on clip8: instead of dumping all 5 tables at once at the end, run_table_telemetry.py emits only on initial state, smoothed count changes, or heartbeat_sec intervals (3.0s in this test). (Note: on Ubuntu, use python3 or .venv_cv/bin/python rather than python.)
+What Happened in Your clip8 Run
+
+    Initial state (t = 0.0s): All 5 tables (T1–T5) posted once (initial_or_change), setting T1: 2, T2: 1, T3: 1 (OCCUPIED) and T4: 0, T5: 0 (FREE).
+
+    State changes (initial_or_change):
+
+        At t = 4.4s, T3 dropped to occ=0 and your backend transitioned T3 from OCCUPIED to NEEDS_CLEANING (HTTP 200).
+
+        T1, T2, and T5 also posted only when their smoothed counts shifted (T1 2 -> 3 -> 2, T2 1 -> 2 -> 1, T5 0 -> 1 -> 0).
+
+    Heartbeats (heartbeat): Unchanged tables (T2, T3, T4, T5 at t = 3.4s; T4 at t = 6.9s) only re-posted once >= 3.0s of video time had elapsed since their last post, while frames with no changes and no due heartbeat were skipped cleanly.

@@ -6231,3 +6231,108 @@ routes/tableRouter.js:13:router.post("/api/cv/table-telemetry", tableController.
 ./node_modules/connect-pg-simple/table.sql
 ./models/tableModel.js
 ./routes/tableRouter.js
+
+Verification: Look for three key blocks in temp/run_table_telemetry.py:
+
+##
+Test a Departure (OCCUPIED -> 0) Scenario Without Needing a New Video
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+
+cap = cv2.VideoCapture("temp/clip7_t1_2seated_t2_arrival.mp4")
+assert cap.isOpened(), "Cannot open clip7"
+fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+out = cv2.VideoWriter("temp/clip8_t3_departure.mp4", cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+
+# First 3s from occupied segment (t=7.0s..10.0s -> T3 has 1 person)
+cap.set(cv2.CAP_PROP_POS_FRAMES, int(fps * 7.0))
+for _ in range(int(fps * 3.0)):
+    ok, f = cap.read()
+    if ok: out.write(f)
+
+# Next 4s from empty-T3 segment (t=1.5s..5.5s -> T3 has 0 people)
+cap.set(cv2.CAP_PROP_POS_FRAMES, int(fps * 1.5))
+for _ in range(int(fps * 4.0)):
+    ok, f = cap.read()
+    if ok: out.write(f)
+
+cap.release()
+out.release()
+print("Saved temp/clip8_t3_departure.mp4")
+'
+
+
+import cv2
+
+cap = cv2.VideoCapture("temp/clip7_t1_2seated_t2_arrival.mp4")
+assert cap.isOpened(), "Cannot open clip7"
+fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+
+out = cv2.VideoWriter("temp/clip8_t3_departure.mp4", cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+
+
+# First 3s from occupied segment (t=7.0s..10.0s -> T3 has 1 person)
+cap.set(cv2.CAP_PROP_POS_FRAMES, int(fps * 7.0))
+'rint("Saved temp/clip8_t3_departure.mp4") 1.5)) T3
+Saved temp/clip8_t3_departure.mp4
+
+dummy video saved for leaving status clean needed or free
+
+Inspect ingestCvTelemetry and run_table_telemetry.py State Rules
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+if "\"clip8\":" not in src:
+    target = "    \"clip7\": {"
+    clip8_block = """    "clip8": {
+        "video": "temp/clip8_t3_departure.mp4",
+        "zones": {
+            "T1": (270, 360, 685, 660),
+            "T2": (1000, 170, 1360, 430),
+            "T3": (520, 65, 765, 310),
+            "T4": (150, 65, 310, 310),
+            "T5": (890, 495, 1185, 710),
+        },
+    },
+"""
+    assert target in src, "clip7 preset not found"
+    src = src.replace(target, clip8_block + target, 1)
+    open(path, "w", encoding="utf-8").write(src)
+    print("Added clip8 preset.")
+else:
+    print("clip8 preset already present.")
+' && \
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip8 --weights yolov8n.pt --save-vis temp/clip8_departure.jpg
+-weights yolov8n.pt --post
+Traceback (most recent call last):
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 272, in <module>
+    main()
+  File "/home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app/temp/run_table_telemetry.py", line 138, in main
+    conf_th = args.conf if args.conf is not None else preset["conf"]
+KeyError: 'conf'
+
+
+Weights: yolov8n.pt | Video: temp/clip8_t3_departure.mp4 | Post: False
+t= 0.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 0.5s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.0s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.5s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.0s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.5s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.9s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 3.4s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 3.9s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 1, 0, 0)
+t= 4.4s | raw=(2, 2, 0, 0, 1) | smooth=(2, 1, 0, 0, 1)
+t= 4.9s | raw=(2, 2, 0, 0, 0) | smooth=(2, 2, 0, 0, 1)
+t= 5.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 1)
+t= 5.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0)
+Dry-run payloads: [{"tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}, {"tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}, {"tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}, {"tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}, {"tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}]

@@ -6648,3 +6648,325 @@ What Happened in Your clip8 Run
         T1, T2, and T5 also posted only when their smoothed counts shifted (T1 2 -> 3 -> 2, T2 1 -> 2 -> 1, T5 0 -> 1 -> 0).
 
     Heartbeats (heartbeat): Unchanged tables (T2, T3, T4, T5 at t = 3.4s; T4 at t = 6.9s) only re-posted once >= 3.0s of video time had elapsed since their last post, while frames with no changes and no due heartbeat were skipped cleanly.
+
+    ###
+    to add a minimum occupancy confirmation / live-stream reconnect & sleep guard
+    What "Minimum Occupancy Confirmation" Means
+
+Right now, if a table is FREE (0) and a person briefly steps or walks through the zone on a single smoothed sample (0 -> 1), it can immediately trigger OCCUPIED—and if they step out right after, it can trigger NEEDS_CLEANING even though nobody actually settled at the table (like that brief T5 flicker in clip8).
+What "Sleep Guard" + Live-Stream Reconnect Means (And How It Saves Memory & Server Hits)
+
+Yes—it is the exact same action-triggered / event-driven efficiency mindset we talked about for your pipeline, applied to frame reading, CPU/RAM memory, and stream drops:
+
+    Sleep / Pacing Guard (saving CPU, RAM, and laptop stability):
+
+    Update temp/run_table_telemetry.py
+
+Run this in your project directory to add the CLI flags, helper functions, confirmation state, and live reconnect/pacing loop:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+
+old_imports = """import os
+import urllib.error
+import urllib.request"""
+new_imports = """import os
+import time
+import urllib.error
+import urllib.request"""
+assert old_imports in src, "imports not found"
+src = src.replace(old_imports, new_imports, 1)
+
+old_args = """    parser.add_argument("--sample-sec", type=float, default=None)
+    parser.add_argument("--heartbeat-sec", type=float, default=15.0, help="Max seconds between posts for unchanged table state")"""
+new_args = """    parser.add_argument("--sample-sec", type=float, default=None)
+    parser.add_argument("--heartbeat-sec", type=float, default=15.0, help="Max seconds between posts for unchanged table state")
+    parser.add_argument("--confirm-samples", type=int, default=2, help="Consecutive positive smoothed samples required to confirm FREE -> OCCUPIED")
+    parser.add_argument("--live", action="store_true", help="Enable live-stream pacing/sleep and reconnect guards")
+    parser.add_argument("--reconnect-sec", type=float, default=3.0, help="Backoff seconds before reconnecting a dropped live stream")
+    parser.add_argument("--max-reconnects", type=int, default=0, help="Max live reconnect attempts (0 = unlimited until Ctrl+C)")"""
+assert old_args in src, "args block not found"
+src = src.replace(old_args, new_args, 1)
+
+old_capture = """    cap = cv2.VideoCapture(video_path)
+    assert cap.isOpened(), "Could not open video: " + video_path
+
+    fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+    step = max(1, int(round(fps * sample_sec)))
+    secret = load_dotenv_secret() if args.post else ""
+
+    hist = {name: deque(maxlen=3) for name in zones}
+    smooth = {name: 0 for name in zones}
+    empty_streak = {name: 0 for name in zones}
+    last_posted_occ = {name: None for name in zones}
+    last_posted_ts = {name: None for name in zones}
+
+    frame_idx = 0
+    vis_saved = False
+    last_timestamp = 0.0
+
+    print("Weights:", weights_path, "| Video:", video_path, "| Post:", args.post)"""
+
+new_capture = """    def open_capture(src_path):
+        source_val = int(src_path) if (isinstance(src_path, str) and src_path.isdigit()) else src_path
+        c = cv2.VideoCapture(source_val)
+        if args.live:
+            try:
+                c.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            except Exception:
+                pass
+        return c
+
+    cap = open_capture(video_path)
+    assert cap.isOpened(), "Could not open video/stream: " + str(video_path)
+
+    fps = cap.get(cv2.CAP_PROP_FPS)
+    if not fps or fps <= 1.0 or fps > 120.0:
+        fps = 15.0 if args.live else 30.0
+    step = max(1, int(round(fps * sample_sec)))
+    confirm_needed = max(1, int(args.confirm_samples))
+    secret = load_dotenv_secret() if args.post else ""
+
+    hist = {name: deque(maxlen=3) for name in zones}
+    smooth = {name: 0 for name in zones}
+    confirmed_occ = {name: 0 for name in zones}
+    occ_streak = {name: 0 for name in zones}
+    empty_streak = {name: 0 for name in zones}
+    last_posted_occ = {name: None for name in zones}
+    last_posted_ts = {name: None for name in zones}
+
+    frame_idx = 0
+    reconnects = 0
+    vis_saved = False
+    last_timestamp = 0.0
+    start_mono = time.monotonic()
+
+    print("Weights:", weights_path, "| Video:", video_path, "| Post:", args.post, "| Live:", args.live)"""
+
+assert old_capture in src, "capture block not found"
+src = src.replace(old_capture, new_capture, 1)
+
+old_flush = """    def flush_telemetry(ts_val, force_all=False):
+        emitted = []
+        for zname in zones:
+            occ = max(0, min(50, int(smooth[zname])))"""
+
+new_flush = """    def flush_telemetry(ts_val, force_all=False):
+        emitted = []
+        for zname in zones:
+            occ = max(0, min(50, int(confirmed_occ[zname])))"""
+
+assert old_flush in src, "flush occ line not found"
+src = src.replace(old_flush, new_flush, 1)
+
+old_loop = """    while True:
+        ok, frame = cap.read()
+        if not ok:
+            break
+
+        if frame_idx % step == 0:
+            res = model.predict(frame, classes=[0], conf=conf_th, iou=iou_th, imgsz=640, verbose=False)[0]
+            boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+            confs = res.boxes.conf.cpu().numpy() if res.boxes is not None else []
+
+            all_pts = []
+            for idx_box, box in enumerate(boxes):
+                cx, cy = box_center(box)
+                c_val = float(confs[idx_box]) if idx_box < len(confs) else 0.0
+                all_pts.append((cx, cy, c_val))
+
+            raw_counts = {}
+            kept_pts = []
+            for zname, zbox in zones.items():
+                z_pts = [pt for pt in all_pts if point_in_zone((pt[0], pt[1]), zbox)]
+                deduped = dedup_zone_points(z_pts, dedup_px)
+                kept_pts.extend(deduped)
+
+                r_cnt = len(deduped)
+                raw_counts[zname] = r_cnt
+                hist[zname].append(r_cnt)
+
+                freq = Counter(hist[zname])
+                mode_cnt = max(freq.keys(), key=lambda val: (freq[val], val))
+                if mode_cnt == 0:
+                    empty_streak[zname] += 1
+                    if empty_streak[zname] >= 2:
+                        smooth[zname] = 0
+                else:
+                    empty_streak[zname] = 0
+                    smooth[zname] = mode_cnt
+
+            last_timestamp = round(frame_idx / fps, 2)
+            raw_tuple = tuple(raw_counts[z] for z in zones)
+            smooth_tuple = tuple(smooth[z] for z in zones)
+            print(f"t={last_timestamp:4.1f}s | raw={raw_tuple} | smooth={smooth_tuple}")
+            flush_telemetry(last_timestamp, force_all=False)"""
+
+new_loop = """    while True:
+        tick_start = time.monotonic()
+        ok, frame = cap.read()
+        if not ok:
+            if not args.live:
+                break
+            reconnects += 1
+            if args.max_reconnects > 0 and reconnects > args.max_reconnects:
+                print(f"Max reconnects ({args.max_reconnects}) reached; stopping live loop.")
+                break
+            print(f"Stream read failed; sleeping {args.reconnect_sec}s before reconnect #{reconnects}...")
+            cap.release()
+            time.sleep(max(0.1, args.reconnect_sec))
+            cap = open_capture(video_path)
+            continue
+
+        reconnects = 0
+
+        if frame_idx % step == 0:
+            res = model.predict(frame, classes=[0], conf=conf_th, iou=iou_th, imgsz=640, verbose=False)[0]
+            boxes = res.boxes.xyxy.cpu().numpy() if res.boxes is not None else []
+            confs = res.boxes.conf.cpu().numpy() if res.boxes is not None else []
+
+            all_pts = []
+            for idx_box, box in enumerate(boxes):
+                cx, cy = box_center(box)
+                c_val = float(confs[idx_box]) if idx_box < len(confs) else 0.0
+                all_pts.append((cx, cy, c_val))
+
+            raw_counts = {}
+            kept_pts = []
+            for zname, zbox in zones.items():
+                z_pts = [pt for pt in all_pts if point_in_zone((pt[0], pt[1]), zbox)]
+                deduped = dedup_zone_points(z_pts, dedup_px)
+                kept_pts.extend(deduped)
+
+                r_cnt = len(deduped)
+                raw_counts[zname] = r_cnt
+                hist[zname].append(r_cnt)
+
+                freq = Counter(hist[zname])
+                mode_cnt = max(freq.keys(), key=lambda val: (freq[val], val))
+                if mode_cnt == 0:
+                    empty_streak[zname] += 1
+                    occ_streak[zname] = 0
+                    if empty_streak[zname] >= 2:
+                        smooth[zname] = 0
+                        confirmed_occ[zname] = 0
+                else:
+                    empty_streak[zname] = 0
+                    smooth[zname] = mode_cnt
+                    if confirmed_occ[zname] == 0:
+                        occ_streak[zname] += 1
+                        if occ_streak[zname] >= confirm_needed:
+                            confirmed_occ[zname] = mode_cnt
+                    else:
+                        occ_streak[zname] = confirm_needed
+                        confirmed_occ[zname] = mode_cnt
+
+            last_timestamp = round(time.monotonic() - start_mono, 2) if args.live else round(frame_idx / fps, 2)
+            raw_tuple = tuple(raw_counts[z] for z in zones)
+            smooth_tuple = tuple(smooth[z] for z in zones)
+            conf_tuple = tuple(confirmed_occ[z] for z in zones)
+            print(f"t={last_timestamp:4.1f}s | raw={raw_tuple} | smooth={smooth_tuple} | conf={conf_tuple}")
+            flush_telemetry(last_timestamp, force_all=False)
+
+            if args.live:
+                elapsed = time.monotonic() - tick_start
+                sleep_for = sample_sec - elapsed
+                if sleep_for > 0:
+                    time.sleep(sleep_for)
+
+        frame_idx += 1"""
+
+assert old_loop in src, "while loop not found"
+src = src.replace(old_loop, new_loop, 1)
+
+open(path, "w", encoding="utf-8").write(src)
+print("Updated temp/run_table_telemetry.py with occupancy confirmation and live guards.")
+' && .venv_cv/bin/python -m py_compile temp/run_table_telemetry.py && echo "Syntax OK"
+
+Sorry: IndentationError: unexpected indent (run_table_telemetry.py, line 307
+
+Test Confirmation First on clip8 (Dry-Run)
+IndentationError: unexpected indent
+
+Inspect Lines Around 295–325 and Fix Indentation Automatically
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import ast
+
+path = "temp/run_table_telemetry.py"
+lines = open(path, "r", encoding="utf-8").read().splitlines()
+
+print("--- Around line 307 ---")
+for idx in range(max(0, 295), min(len(lines), 325)):
+    print(f"{idx+1:3d}: {repr(lines[idx])}")
+
+# Fix common mixed tabs/spaces and stray extra indent on block headers/statements
+fixed = []
+for line in lines:
+    expanded = line.expandtabs(4)
+    # Strip trailing whitespace
+    fixed.append(expanded.rstrip())
+
+src_fixed = "\n".join(fixed) + "\n"
+try:
+    ast.parse(src_fixed)
+    open(path, "w", encoding="utf-8").write(src_fixed)
+    print("AST parsed cleanly after whitespace/tab cleanup.")
+except SyntaxError as e:
+    print("Still hitting SyntaxError at line", e.lineno, ":", e.msg)
+    if e.lineno:
+        start = max(0, e.lineno - 6)
+        end = min(len(fixed), e.lineno + 5)
+        for i in range(start, end):
+            mark = ">>>" if (i + 1) == e.lineno else "   "
+            print(f"{mark} {i+1:3d}: {fixed[i]}")
+' && .venv_cv/bin/python -m py_compile temp/run_table_telemetry.py && echo "Syntax OK"
+Sorry: IndentationError: unexpected indent (run_table_telemetry.py, line 307)
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import ast
+
+path = "temp/run_table_telemetry.py"
+lines = open(path, "r", encoding="utf-8").read().splitlines()
+
+# Find the misindented save_vis block after frame_idx += 1
+step_line = "        frame_idx += 1"
+save_vis_hdr = "            if args.save_vis and not vis_saved:"
+
+if step_line in lines and save_vis_hdr in lines:
+    step_idx = lines.index(step_line)
+    vis_idx = lines.index(save_vis_hdr)
+    if vis_idx > step_idx:
+        # Collect contiguous lines belonging to the save_vis block (indented > 8 spaces or blank inside it)
+        block = []
+        end_idx = vis_idx
+        while end_idx < len(lines):
+            ln = lines[end_idx]
+            if ln.strip() == "":
+                block.append("")
+                end_idx += 1
+                continue
+            indent = len(ln) - len(ln.lstrip(" "))
+            if indent >= 12:
+                block.append(ln)
+                end_idx += 1
+            else:
+                break
+        # Trim trailing blank lines in the moved block
+        while block and block[-1] == "":
+            block.pop()
+            end_idx -= 1
+
+        remaining = lines[:vis_idx] + lines[end_idx:]
+        new_step_idx = remaining.index(step_line)
+        lines = remaining[:new_step_idx] + block + [""] + remaining[new_step_idx:]
+
+src_fixed = "\n".join(lines) + "\n"
+ast.parse(src_fixed)
+open(path, "w", encoding="utf-8").write(src_fixed)
+print("Fixed save_vis block placement and AST parsed cleanly.")
+' && .venv_cv/bin/python -m py_compile temp/run_table_telemetry.py && echo "Syntax OK"
+
+Fixed save_vis block placement and AST parsed cleanly.
+Syntax OK

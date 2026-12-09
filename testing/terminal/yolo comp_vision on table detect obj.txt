@@ -5802,3 +5802,405 @@ if secret:
 
 'place"))("HTTP", resp.getcode(), resp.read().decode("utf-8", errors="r
 HTTP 200 {"ok":true,"table":{"id":70,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":2,"capacity":4,"status":"NEEDS_CLEANING","occupant_count":0,"seated_at":"2026-12-08T11:34:43.375Z","waiter_acknowledged_at":null,"needs_cleaning_since":"2026-12-08T11:38:21.143Z","camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.5,"x":0,"y":0},"updated_at":"2026-12-08T11:38:21.142Z"}}
+
+###
+clip7_t1_2seated_t2_arrival.mp4
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+
+cap = cv2.VideoCapture("temp/clip7_t1_2seated_t2_arrival.mp4")
+assert cap.isOpened(), "Could not open temp/clip7_t1_2seated_t2_arrival.mp4"
+
+fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+target_idx = min(max(0, total - 1), int(round(fps * 2.0))) if total > 0 else 0
+
+cap.set(cv2.CAP_PROP_POS_FRAMES, target_idx)
+ok, frame = cap.read()
+cap.release()
+assert ok, "Could not read target frame"
+
+cv2.imwrite("temp/clip7_ref.jpg", frame)
+
+grid = frame.copy()
+h, w = grid.shape[:2]
+for x in range(0, w, 100):
+    cv2.line(grid, (x, 0), (x, h), (200, 200, 200), 1)
+    cv2.putText(grid, str(x), (x + 2, 16), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 255), 1)
+for y in range(0, h, 100):
+    cv2.line(grid, (0, y), (w, y), (200, 200, 200), 1)
+    cv2.putText(grid, str(y), (4, y + 14), cv2.FONT_HERSHEY_SIMPLEX, 0.4, (0, 255, 255), 1)
+
+cv2.imwrite("temp/clip7_grid.jpg", grid)
+print("Saved temp/clip7_ref.jpg and temp/clip7_grid.jpg with size:", w, "x", h)
+'
+Saved temp/clip7_ref.jpg and temp/clip7_grid.jpg with size: 1606 x 720
+Verification: Inspect temp/clip7_grid.jpg and note (x1, y1, x2, y2) around Table 1 (T1) and Table 2 (T2)—keeping zones tight around each table + its chairs so passersby or neighboring seats don't bleed across.
+
+Step 2: Add a clip7 Preset to temp/run_table_telemetry.py (No --post Yet)
+
+Add "clip7" to PRESETS in temp/run_table_telemetry.py with your measured T1 and T2 coordinates from temp/clip7_grid.jpg. Keep sample_sec: 0.5, conf: 0.22, iou: 0.45, and dedup_px: 60.0 as a steady starting baseline rather than tuning confidence right away.
+Step 3: Run a Dry Check With --save-vis (Do Not Pass --post)
+
+Run dry-run inference first to inspect per-timestep raw and smooth counts as T1 stays at 2 and T2 changes from 0 to 1:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --save-vis temp/clip7_check.jpg
+usage: run_table_telemetry.py [-h] [--preset {clip5,clip6}] [--video VIDEO] [--weights WEIGHTS] [--conf CONF] [--iou IOU]
+                              [--dedup-px DEDUP_PX] [--sample-sec SAMPLE_SEC] [--api-url API_URL] [--post] [--save-vis SAVE_VIS]
+run_table_telemetry.py: error: argument --preset: invalid choice: 'clip7' (choose from 'clip5', 'clip6')
+
+How to Read (x1, y1, x2, y2) From clip7_grid.jpg
+
+The grid lines are spaced every 100 pixels along X (left to right across the top) and Y (top to bottom down the left):
+
+    x1, y1 = top-left corner of the table + seated chairs box (x from left edge, y from top edge).
+
+    x2, y2 = bottom-right corner of the table + seated chairs box.
+
+Looking at clip7_grid.jpg:
+
+    Lower-left table (T1 — 2 seated diners): sits around x = 270..680, y = 360..660 -> (270, 360, 680, 660).
+
+    Upper-right table (T2 — 1 seated diner with 2 people walking/approaching nearby): sits around x = 1000..1360, y = 170..430 -> (1000, 170, 1360, 430). Keep T2's bottom/left edge tight enough (y2 around 420–430) so walkers passing lower down don't get pulled into T2 unless their box center actually enters T2.
+
+    Why --preset clip7 Failed & How to Add It to temp/run_table_telemetry.py
+
+Your command failed because clip7 was not yet in PRESETS inside temp/run_table_telemetry.py (so argparse only accepted clip5 and clip6).
+
+Run this command to add clip7 to PRESETS and immediately run the dry-run visualization check (no --post yet
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+target = """    "clip5": {"""
+addition = """    "clip7": {
+        "video": "temp/clip7_t1_2seated_t2_arrival.mp4",
+        "zones": {
+            "T1": (270, 360, 680, 660),
+            "T2": (1000, 170, 1360, 430),
+        },
+        "conf": 0.22,
+        "iou": 0.45,
+        "dedup_px": 60.0,
+        "sample_sec": 0.5,
+    },
+    "clip5": {"""
+assert target in src, "Could not find clip5 anchor in run_table_telemetry.py"
+if "\"clip7\":" not in src:
+    open(path, "w", encoding="utf-8").write(src.replace(target, addition, 1))
+print("clip7 preset added.")
+' && \
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --save-vis temp/clip7_check.jpg
+
+clip7 preset added.
+Weights: runs/detect/temp/runs_restaurant_cv/exp2/weights/best.pt | Video: temp/clip7_t1_2seated_t2_arrival.mp4 | Post: False
+t= 0.0s | raw=(1, 1) | smooth=(1, 1)
+t= 0.5s | raw=(2, 1) | smooth=(2, 1)
+t= 1.0s | raw=(1, 1) | smooth=(1, 1)
+t= 1.5s | raw=(1, 1) | smooth=(1, 1)
+t= 2.0s | raw=(1, 1) | smooth=(1, 1)
+t= 2.5s | raw=(1, 1) | smooth=(1, 1)
+t= 2.9s | raw=(2, 2) | smooth=(1, 1)
+t= 3.4s | raw=(2, 2) | smooth=(2, 2)
+t= 3.9s | raw=(2, 2) | smooth=(2, 2)
+t= 4.4s | raw=(2, 1) | smooth=(2, 2)
+t= 4.9s | raw=(2, 1) | smooth=(2, 1)
+t= 5.4s | raw=(1, 1) | smooth=(2, 1)
+t= 5.9s | raw=(3, 1) | smooth=(3, 1)
+t= 6.4s | raw=(2, 1) | smooth=(3, 1)
+t= 6.9s | raw=(2, 1) | smooth=(2, 1)
+t= 7.4s | raw=(2, 1) | smooth=(2, 1)
+t= 7.8s | raw=(2, 1) | smooth=(2, 1)
+t= 8.3s | raw=(1, 1) | smooth=(2, 1)
+t= 8.8s | raw=(2, 1) | smooth=(2, 1)
+t= 9.3s | raw=(2, 1) | smooth=(2, 1)
+t= 9.8s | raw=(3, 1) | smooth=(2, 1)
+t=10.3s | raw=(3, 1) | smooth=(3, 1)
+t=10.8s | raw=(2, 1) | smooth=(3, 1)
+t=11.3s | raw=(1, 2) | smooth=(3, 1)
+t=11.8s | raw=(1, 1) | smooth=(1, 1)
+Dry-run payloads: [{"tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}]
+
+Step 1 (Dry-Run): Compare Pretrained yolov8n.pt vs. best.pt on clip7
+
+Run both in dry-run mode (no --post) on clip7 with the exact same settings (conf=0.22, iou=0.45, dedup_px=60.0) so you see whether raw yolov8n.pt catches the second seated diner on T1 more reliably than best.pt:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --weights yolov8n.pt --save-vis temp/clip7_yolov8n.jpg && \
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --weights runs/detect/temp/runs_restaurant_cv/exp2/weights/best.pt --save-vis temp/clip7_best.jpg
+Weights: runs/detect/temp/runs_restaurant_cv/exp2/weights/best.pt | Video: temp/clip7_t1_2seated_t2_arrival.mp4 | Post: False
+t= 0.0s | raw=(1, 1) | smooth=(1, 1)
+t= 0.5s | raw=(2, 1) | smooth=(2, 1)
+t= 1.0s | raw=(1, 1) | smooth=(1, 1)
+t= 1.5s | raw=(1, 1) | smooth=(1, 1)
+t= 2.0s | raw=(1, 1) | smooth=(1, 1)
+t= 2.5s | raw=(1, 1) | smooth=(1, 1)
+t= 2.9s | raw=(2, 2) | smooth=(1, 1)
+t= 3.4s | raw=(2, 2) | smooth=(2, 2)
+t= 3.9s | raw=(2, 2) | smooth=(2, 2)
+t= 4.4s | raw=(2, 1) | smooth=(2, 2)
+t= 4.9s | raw=(2, 1) | smooth=(2, 1)
+t= 5.4s | raw=(1, 1) | smooth=(2, 1)
+t= 5.9s | raw=(3, 1) | smooth=(3, 1)
+t= 6.4s | raw=(2, 1) | smooth=(3, 1)
+t= 6.9s | raw=(2, 1) | smooth=(2, 1)
+t= 7.4s | raw=(2, 1) | smooth=(2, 1)
+t= 7.8s | raw=(2, 1) | smooth=(2, 1)
+t= 8.3s | raw=(1, 1) | smooth=(2, 1)
+t= 8.8s | raw=(2, 1) | smooth=(2, 1)
+t= 9.3s | raw=(2, 1) | smooth=(2, 1)
+t= 9.8s | raw=(3, 1) | smooth=(2, 1)
+t=10.3s | raw=(3, 1) | smooth=(3, 1)
+t=10.8s | raw=(2, 1) | smooth=(3, 1)
+t=11.3s | raw=(1, 2) | smooth=(3, 1)
+t=11.8s | raw=(1, 1) | smooth=(1, 1)
+Dry-run payloads: [{"tableCode": "T1", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}]
+
+Step 2 (Dry-Run): Extract a Clean Candidate Frame From clip7 for Later Dataset Prep
+
+Before saving any frame into datasets/restaurant_cv/images/train/, find a timestamp where both seated people on T1 are clearly visible (for example around 3.9s or 7.4s, where raw hit 2 on T1) and save that raw frame into temp/ so you can visually inspect it first:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+import cv2
+
+cap = cv2.VideoCapture("temp/clip7_t1_2seated_t2_arrival.mp4")
+assert cap.isOpened(), "Could not open clip7 video"
+fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
+target_sec = 3.9
+cap.set(cv2.CAP_PROP_POS_FRAMES, int(round(fps * target_sec)))
+ok, frame = cap.read()
+cap.release()
+assert ok, "Could not read frame at 3.9s"
+cv2.imwrite("temp/clip7_t3p9_raw.jpg", frame)
+print("Saved temp/clip7_t3p9_raw.jpg")
+'
+Saved temp/clip7_t3p9_raw.jpg
+
+Widen T1 slightly in clip7 ((270, 360, 705, 660)) and run a dry check with --weights yolov8n.pt to confirm T1 holds at 2 and T2 updates cleanly on arrival before posting to /api/cv/table-telemetry:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+src = src.replace("\"T1\": (270, 360, 680, 660),", "\"T1\": (270, 360, 705, 660),", 1)
+open(path, "w", encoding="utf-8").write(src)
+print("Updated T1 zone width in clip7.")
+' && \
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --weights yolov8n.pt --save-vis temp/clip7_yolov8n_v2.jpg
+Updated T1 zone width in clip7.
+Weights: yolov8n.pt | Video: temp/clip7_t1_2seated_t2_arrival.mp4 | Post: False
+t= 0.0s | raw=(2, 1) | smooth=(2, 1)
+t= 0.5s | raw=(2, 1) | smooth=(2, 1)
+t= 1.0s | raw=(3, 1) | smooth=(2, 1)
+t= 1.5s | raw=(2, 1) | smooth=(2, 1)
+t= 2.0s | raw=(2, 2) | smooth=(2, 1)
+t= 2.5s | raw=(2, 1) | smooth=(2, 1)
+t= 2.9s | raw=(2, 1) | smooth=(2, 1)
+t= 3.4s | raw=(2, 2) | smooth=(2, 1)
+t= 3.9s | raw=(2, 1) | smooth=(2, 1)
+t= 4.4s | raw=(2, 1) | smooth=(2, 1)
+t= 4.9s | raw=(2, 1) | smooth=(2, 1)
+t= 5.4s | raw=(2, 1) | smooth=(2, 1)
+t= 5.9s | raw=(2, 1) | smooth=(2, 1)
+t= 6.4s | raw=(2, 1) | smooth=(2, 1)
+t= 6.9s | raw=(2, 1) | smooth=(2, 1)
+t= 7.4s | raw=(2, 1) | smooth=(2, 1)
+t= 7.8s | raw=(2, 1) | smooth=(2, 1)
+t= 8.3s | raw=(3, 1) | smooth=(2, 1)
+t= 8.8s | raw=(2, 1) | smooth=(2, 1)
+t= 9.3s | raw=(3, 1) | smooth=(3, 1)
+t= 9.8s | raw=(3, 1) | smooth=(3, 1)
+t=10.3s | raw=(3, 1) | smooth=(3, 1)
+t=10.8s | raw=(3, 1) | smooth=(3, 1)
+t=11.3s | raw=(2, 1) | smooth=(3, 1)
+t=11.8s | raw=(2, 1) | smooth=(2, 1)
+Dry-run payloads: [{"tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}]
+
+Add All 5 Table Zones to clip7 and Run a Dry Check
+
+Looking at clip7_grid.jpg, here are approximate starting boxes (x1, y1, x2, y2) for all 5 tables (T1–T5) so we can see the walk-and-sit event around 7s in dry-run mode (still with --post off first):
+T1 (lower-left occupied, 2 seated): (270, 360, 685, 660)
+
+    T2 (upper-right occupied, 1 seated): (1000, 170, 1360, 430)
+
+    T3 (upper-middle free table): (520, 65, 765, 345)
+
+    T4 (top-left edge free table): (150, 65, 310, 310)
+
+    T5 (lower-middle/right free table): (890, 495, 1185, 710)
+
+Run this to update clip7 with all 5 zones and inspect the per-timestep counts (including around 7s) without posting yet:
+T1 (lower-left occupied, 2 seated): (270, 360, 685, 660)
+
+    T2 (upper-right occupied, 1 seated): (1000, 170, 1360, 430)
+
+    T3 (upper-middle free table): (520, 65, 765, 345)
+
+    T4 (top-left edge free table): (150, 65, 310, 310)
+
+    T5 (lower-middle/right free table): (890, 495, 1185, 710)
+
+Run this to update clip7 with all 5 zones and inspect the per-timestep counts (including around 7s) without posting yet:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+old_block = """    "clip7": {
+        "video": "temp/clip7_t1_2seated_t2_arrival.mp4",
+        "zones": {
+            "T1": (270, 360, 705, 660),
+            "T2": (1000, 170, 1360, 430),
+        },"""
+new_block = """    "clip7": {
+        "video": "temp/clip7_t1_2seated_t2_arrival.mp4",
+        "zones": {
+            "T1": (270, 360, 685, 660),
+            "T2": (1000, 170, 1360, 430),
+            "T3": (520, 65, 765, 345),
+            "T4": (150, 65, 310, 310),
+            "T5": (890, 495, 1185, 710),
+        },"""
+assert old_block in src, "Expected clip7 block not found; inspect run_table_telemetry.py around clip7."
+open(path, "w", encoding="utf-8").write(src.replace(old_block, new_block, 1))
+print("Updated clip7 with 5 table zones.")
+' && \
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --weights yolov8n.pt --save-vis temp/clip7_5zones.jpg
+Updated clip7 with 5 table zones.
+Weights: yolov8n.pt | Video: temp/clip7_t1_2seated_t2_arrival.mp4 | Post: False
+t= 0.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 0.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.0s | raw=(3, 1, 0, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 2.0s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 2.5s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 0)
+t= 2.9s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 1)
+t= 3.4s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 1)
+t= 3.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 1)
+t= 4.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 4.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 5.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 5.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.4s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 7.4s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 7.8s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 8.3s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 8.8s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 9.3s | raw=(3, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 9.8s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=10.3s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=10.8s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=11.3s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=11.8s | raw=(2, 1, 0, 1, 0) | smooth=(2, 1, 1, 0, 0)
+Dry-run payloads: [{"tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T3", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}]
+
+The 5-zone run (clip7_5zones.jpg) ran on pretrained yolov8n.pt (Weights: yolov8n.pt), not your fine-tuned best.pt (runs/detect/temp/runs_restaurant_cv/exp2/weights/best.pt
+
+What to Do About That Red Dot Near the Lower Edge of T3
+Raise T3's Bottom Y-Coordinate (y2) Slightly
+--preset clip7 --weights yolov8n.pt --save-vis temp/clip7_5zones_v2.jpg
+
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --weights yolov8n.pt --save-vis temp/clip7_5zones_v2.jpg
+ .venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --weights yolov8n.pt --save-vis temp/clip7_5zones_v2.jpg
+Weights: yolov8n.pt | Video: temp/clip7_t1_2seated_t2_arrival.mp4 | Post: False
+t= 0.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 0.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.0s | raw=(3, 1, 0, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 2.0s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 2.5s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 0)
+t= 2.9s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 1)
+t= 3.4s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 1)
+t= 3.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 1)
+t= 4.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 4.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 5.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 5.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.4s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 7.4s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 7.8s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 8.3s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 8.8s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 9.3s | raw=(3, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 9.8s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=10.3s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=10.8s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=11.3s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=11.8s | raw=(2, 1, 0, 1, 0) | smooth=(2, 1, 1, 0, 0)
+Dry-run payloads: [{"tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T3", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}]
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+path = "temp/run_table_telemetry.py"
+src = open(path, "r", encoding="utf-8").read()
+src = src.replace("\"T3\": (520, 65, 765, 345),", "\"T3\": (520, 65, 765, 310),", 1)
+open(path, "w", encoding="utf-8").write(src)
+print("Updated T3 bottom edge y2 to 310.")
+' && \
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --weights yolov8n.pt --save-vis temp/clip7_5zones_v3.jpg
+Updated T3 bottom edge y2 to 310.
+Weights: yolov8n.pt | Video: temp/clip7_t1_2seated_t2_arrival.mp4 | Post: False
+t= 0.0s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 0.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 1.0s | raw=(3, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 1.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 2.0s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 2.5s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 0)
+t= 2.9s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 1)
+t= 3.4s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 1)
+t= 3.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 1)
+t= 4.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 4.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 5.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 5.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.4s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 7.4s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 7.8s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 8.3s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 8.8s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 9.3s | raw=(3, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 9.8s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=10.3s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=10.8s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=11.3s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=11.8s | raw=(2, 1, 0, 1, 0) | smooth=(2, 1, 1, 0, 0)
+Dry-run payloads: [{"tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T3", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}, {"tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip7_t1_2seated_t2_arrival.mp4", "timestampSec": 11.77}]
+
+Ready to Post clip7 (--post)
+
+Since T3 now starts clean at 0, transitions to 1 (OCCUPIED) after arrival, and T1, T2, T4, and T5 settle as expected, you can run clip7 with --post to push these final states to /api/cv/table-telemetry:
+.venv_cv/bin/python temp/run_table_telemetry.py --preset clip7 --weights yolov8n.pt --post
+ yolov8n.pt --post
+Weights: yolov8n.pt | Video: temp/clip7_t1_2seated_t2_arrival.mp4 | Post: True
+t= 0.0s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 0.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 1.0s | raw=(3, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 1.5s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 2.0s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 2.5s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 0)
+t= 2.9s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 0, 0, 1)
+t= 3.4s | raw=(2, 2, 0, 0, 0) | smooth=(2, 1, 0, 0, 1)
+t= 3.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 1)
+t= 4.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 4.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 5.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 5.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.4s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 7.4s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 7.8s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 8.3s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 8.8s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 9.3s | raw=(3, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 9.8s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=10.3s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=10.8s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=11.3s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t=11.8s | raw=(2, 1, 0, 1, 0) | smooth=(2, 1, 1, 0, 0)
+POST T1 -> HTTP 200 | {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-09T11:47:02.089Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-09T11:47:02.088Z"}}
+POST T2 -> HTTP 200 | {"ok":true,"table":{"id":75,"table_code":"T2","display_name":"Table 2","grid_row":1,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T11:47:02.102Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0},"updated_at":"2026-12-09T11:47:02.100Z"}}
+POST T3 -> HTTP 200 | {"ok":true,"table":{"id":76,"table_code":"T3","display_name":"Table 3","grid_row":1,"grid_col":3,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T11:47:02.114Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.567,"y":0},"updated_at":"2026-12-09T11:47:02.113Z"}}
+POST T4 -> HTTP 200 | {"ok":true,"table":{"id":77,"table_code":"T4","display_name":"Table 4","grid_row":2,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0.425},"updated_at":"2026-12-09T11:47:02.127Z"}}
+POST T5 -> HTTP 200 | {"ok":true,"table":{"id":78,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0.425},"updated_at":"2026-12-09T11:47:02.143Z"}}

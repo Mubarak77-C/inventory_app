@@ -6336,3 +6336,28 @@ t= 5.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
 t= 6.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
 t= 6.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0)
 Dry-run payloads: [{"tableCode": "T1", "occupantCount": 2, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}, {"tableCode": "T2", "occupantCount": 1, "status": "OCCUPIED", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}, {"tableCode": "T3", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}, {"tableCode": "T4", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}, {"tableCode": "T5", "occupantCount": 0, "status": "FREE", "sourceClip": "clip8_t3_departure.mp4", "timestampSec": 6.87}]
+
+ .venv_cv/bin/python temp/run_table_telemetry.py --preset clip8 --weights yolov8n.pt --post
+Weights: yolov8n.pt | Video: temp/clip8_t3_departure.mp4 | Post: True
+t= 0.0s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 0.5s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.0s | raw=(3, 1, 1, 0, 0) | smooth=(2, 1, 1, 0, 0)
+t= 1.5s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.0s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.5s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 2.9s | raw=(3, 1, 1, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 3.4s | raw=(2, 1, 0, 0, 0) | smooth=(3, 1, 1, 0, 0)
+t= 3.9s | raw=(2, 1, 0, 0, 1) | smooth=(2, 1, 1, 0, 0)
+t= 4.4s | raw=(2, 2, 0, 0, 1) | smooth=(2, 1, 0, 0, 1)
+t= 4.9s | raw=(2, 2, 0, 0, 0) | smooth=(2, 2, 0, 0, 1)
+t= 5.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 2, 0, 0, 1)
+t= 5.9s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.4s | raw=(2, 1, 0, 0, 0) | smooth=(2, 1, 0, 0, 0)
+t= 6.9s | raw=(2, 1, 1, 0, 0) | smooth=(2, 1, 0, 0, 0)
+POST T1 -> HTTP 200 | {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-09T12:18:34.186Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-09T12:28:44.630Z"}}
+POST T2 -> HTTP 200 | {"ok":true,"table":{"id":75,"table_code":"T2","display_name":"Table 2","grid_row":1,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-09T12:18:34.210Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0},"updated_at":"2026-12-09T12:28:44.663Z"}}
+POST T3 -> HTTP 200 | {"ok":true,"table":{"id":76,"table_code":"T3","display_name":"Table 3","grid_row":1,"grid_col":3,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"NEEDS_CLEANING","occupant_count":0,"seated_at":"2026-12-09T12:18:34.218Z","waiter_acknowledged_at":null,"needs_cleaning_since":"2026-12-09T12:28:44.674Z","camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.567,"y":0},"updated_at":"2026-12-09T12:28:44.673Z"}}
+POST T4 -> HTTP 200 | {"ok":true,"table":{"id":77,"table_code":"T4","display_name":"Table 4","grid_row":2,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0.425},"updated_at":"2026-12-09T12:28:44.693Z"}}
+POST T5 -> HTTP 200 | {"ok":true,"table":{"id":78,"table_code":"T5","display_name":"Table 5","grid_row":2,"grid_col":2,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"FREE","occupant_count":0,"seated_at":null,"waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0.283,"y":0.425},"updated_at":"2026-12-09T12:28:44.706Z"}}
+
+That worked cleanly: T3 dropped from smooth=1 to smooth=0 across 4.4s–6.9s (occupantCount: 0), and ingestCvTelemetry automatically transitioned T3 in PostgreSQL from OCCUPIED to NEEDS_CLEANING (HTTP 200) with needs_cleaning_since set and occupant_count: 0

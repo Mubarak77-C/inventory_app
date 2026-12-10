@@ -7454,3 +7454,478 @@ print("Repaired KeyboardInterrupt handler.")
 ' && .venv_cv/bin/python -m py_compile temp/run_table_telemetry.py && echo "Syntax OK"
 Repaired KeyboardInterrupt handler.
 Syntax OK
+
+####
+docker exec -it inventory_postgres psql -U postgres -d inventory_db
+psql (15.20 (Debian 15.20-1.pgdg12+1))
+Type "help" for help.
+
+inventory_db=# 
+inventory_db=# -- 1. List tables in public schema
+\dt
+
+-- 2. Inspect floor_tables state, occupancy, and timestamps
+SELECT
+  table_code,
+  status,
+  occupant_count,
+  seated_at,
+  needs_cleaning_since,
+  waiter_acknowledged_at,
+  camera_source,
+  updated_at
+FROM floor_tables
+ORDER BY table_code;
+
+-- 3. Inspect occupancy sessions (if table_occupancy_sessions exists)
+SELECT *
+FROM table_occupancy_sessions
+ORDER BY id DESC
+LIMIT 15;
+
+-- 4. Inspect cleaning/telemetry alerts (if table_alerts exists)
+SELECT *
+FROM table_alerts
+LIMIT 15;id DESC
+Did not find any relation named "--".
+\dt: extra argument "2." ignored
+\dt: extra argument "Inspect" ignored
+\dt: extra argument "floor_tables" ignored
+\dt: extra argument "state," ignored
+\dt: extra argument "occupancy," ignored
+\dt: extra argument "and" ignored
+\dt: extra argument "timestamps" ignored
+\dt: extra argument "SELECT" ignored
+\dt: extra argument "table_code," ignored
+\dt: extra argument "status," ignored
+\dt: extra argument "occupant_count," ignored
+\dt: extra argument "seated_at," ignored
+\dt: extra argument "needs_cleaning_since," ignored
+\dt: extra argument "waiter_acknowledged_at," ignored
+\dt: extra argument "camera_source," ignored
+\dt: extra argument "updated_at" ignored
+\dt: extra argument "FROM" ignored
+\dt: extra argument "floor_tables" ignored
+\dt: extra argument "ORDER" ignored
+\dt: extra argument "BY" ignored
+\dt: extra argument "table_code;" ignored
+\dt: extra argument "--" ignored
+\dt: extra argument "3." ignored
+\dt: extra argument "Inspect" ignored
+\dt: extra argument "occupancy" ignored
+\dt: extra argument "sessions" ignored
+\dt: extra argument "(if" ignored
+\dt: extra argument "table_occupancy_sessions" ignored
+\dt: extra argument "exists)" ignored
+\dt: extra argument "SELECT" ignored
+\dt: extra argument "*" ignored
+\dt: extra argument "FROM" ignored
+\dt: extra argument "table_occupancy_sessions" ignored
+\dt: extra argument "ORDER" ignored
+\dt: extra argument "BY" ignored
+\dt: extra argument "id" ignored
+\dt: extra argument "DESC" ignored
+\dt: extra argument "LIMIT" ignored
+\dt: extra argument "15;" ignored
+\dt: extra argument "--" ignored
+\dt: extra argument "4." ignored
+\dt: extra argument "Inspect" ignored
+\dt: extra argument "cleaning/telemetry" ignored
+\dt: extra argument "alerts" ignored
+\dt: extra argument "(if" ignored
+\dt: extra argument "table_alerts" ignored
+\dt: extra argument "exists)" ignored
+\dt: extra argument "SELECT" ignored
+\dt: extra argument "*" ignored
+\dt: extra argument "FROM" ignored
+\dt: extra argument "table_alerts" ignored
+\dt: extra argument "ORDER" ignored
+\dt: extra argument "BY" ignored
+\dt: extra argument "id" ignored
+\dt: extra argument "DESC" ignored
+\dt: extra argument "LIMIT" ignored
+\dt: extra argument "15;" ignored
+inventory_db=# SELECT
+  table_code,
+  status,
+  occupant_count,
+  seated_at,
+  needs_cleaning_since,
+  waiter_acknowledged_at,
+  camera_source,
+  updated_at
+FROM floor_tables
+ORDER BY table_code;
+
+
+id | table_id |         started_at         |           ended_at            | duration_seconds | peak_guests |       waiter_served_at        |          cleaned_at           
+----+----------+----------------------------+-------------------------------+------------------+-------------+-------------------------------+-------------------------------
+ 87 |       78 | 2026-12-09 17:50:18.878+00 | 2026-12-09 17:50:32.49834+00  |               14 |           5 | 2026-12-09 17:50:21.807001+00 | 2026-12-09 17:50:41.117028+00
+ 86 |       76 | 2026-12-09 17:50:14.371+00 | 2026-12-09 17:50:37.304806+00 |               23 |           3 | 2026-12-09 17:50:35.792519+00 | 2026-12-09 17:50:37.304806+00
+ 85 |       77 | 2026-12-09 17:50:06.374+00 | 2026-12-09 17:50:39.542797+00 |               33 |           2 |                               | 2026-12-09 17:50:39.542797+00
+ 84 |       74 | 2026-12-09 17:50:02.053+00 | 2026-12-09 17:50:28.497025+00 |               26 |           2 | 2026-12-09 17:50:25.906732+00 | 2026-12-09 17:50:28.497025+00
+ 83 |       75 | 2026-12-09 17:49:47.221+00 | 2026-12-09 17:50:09.414584+00 |               22 |           3 |                               | 2026-12-09 17:50:23.947424+00
+ 82 |       78 | 2026-12-09 17:44:20.624+00 | 2026-12-09 17:44:24.554057+00 |                4 |           6 |                               | 2026-12-09 17:50:41.117028+00
+ 81 |       75 | 2026-12-09 17:43:49.085+00 | 2026-
+:
+ 78 |       75 | 2026-12-09 17:27:31.495+00 | 2026-
+12-09 17:43:29.753673+00 |              958 |      
+     2 |                               | 2026-12-09
+ 17:43:29.753673+00
+ 77 |       74 | 2026-12-09 17:27:31.478+00 | 2026-
+12-09 17:43:42.777893+00 |              971 |      
+     3 | 2026-12-09 17:43:21.013736+00 | 2026-12-09
+ 17:43:42.777893+00
+ 76 |       78 | 2026-12-09 17:08:16.471+00 | 2026-
+12-09 17:08:16.886573+00 |                1 |      
+     1 |                               | 2026-12-09
+ 17:43:56.218379+00
+ 75 |       76 | 2026-12-09 17:08:15.055+00 | 2026-
+12-09 17:08:16.449822+00 |                1 |      
+     1 |                               | 2026-12-09
+ 17:44:02.149493+00
+ 74 |       75 | 2026-12-09 17:08:15.041+00 | 2026-
+12-09 17:27:31.22573+00  |             1156 |      
+     2 |                               | 2026-12-09
+ 17:43:29.753673+00
+ 73 |       74 | 2026-12-09 17:08:15.013+00 | 2026-
+12-09 17:27:31.214332+00 |             1156 |      
+     3 |                               | 2026-12-09
+ 17:43:42.777893+00
+(15 rows)
+
+(END)
+
+SELECT *
+FROM table_occupancy_sessions
+ORDER BY id DESC
+LIMIT 15;
+
+ id | table_id |         started_at         |      
+     ended_at            | duration_seconds | peak_
+guests |       waiter_served_at        |          c
+leaned_at           
+----+----------+----------------------------+------
+-------------------------+------------------+------
+-------+-------------------------------+-----------
+--------------------
+ 87 |       78 | 2026-12-09 17:50:18.878+00 | 2026-
+12-09 17:50:32.49834+00  |               14 |      
+     5 | 2026-12-09 17:50:21.807001+00 | 2026-12-09
+ 17:50:41.117028+00
+ 86 |       76 | 2026-12-09 17:50:14.371+00 | 2026-
+12-09 17:50:37.304806+00 |               23 |      
+     3 | 2026-12-09 17:50:35.792519+00 | 2026-12-09
+ 17:50:37.304806+00
+ 85 |       77 | 2026-12-09 17:50:06.374+00 | 2026-
+12-09 17:50:39.542797+00 |               33 |      
+     2 |                               | 2026-12-09
+ 17:50:39.542797+00
+ 84 |       74 | 2026-12-09 17:50:02.053+00 | 2026-
+12-09 17:50:28.497025+00 |               26 |      
+     2 | 2026-12-09 17:50:25.906732+00 | 2026-12-09
+ 17:50:28.497025+00
+ 83 |       75 | 2026-12-09 17:49:47.221+00 | 2026-
+12-09 17:50:09.414584+00 |               22 |      
+     3 |                               | 2026-12-09
+ 17:50:23.947424+00
+ 82 |       78 | 2026-12-09 17:44:20.624+00 | 2026-
+12-09 17:44:24.554057+00 |                4 |      
+     6 |                               | 2026-12-09
+ 17:50:41.117028+00
+:
+ 82 |       78 | 2026-12-09 17:44:20.624+00 | 2026-
+12-09 17:44:24.554057+00 |                4 |      
+     6 |                               | 2026-12-09
+ 17:50:41.117028+00
+ 81 |       75 | 2026-12-09 17:43:49.085+00 | 2026-
+12-09 17:44:07.280397+00 |               18 |      
+     4 | 2026-12-09 17:43:59.973313+00 | 2026-12-09
+ 17:44:07.280397+00
+ 80 |       78 | 2026-12-09 17:27:33.264+00 | 2026-
+12-09 17:27:33.597256+00 |                1 |      
+     1 |                               | 2026-12-09
+ 17:43:56.218379+00
+ 79 |       76 | 2026-12-09 17:27:31.509+00 | 2026-
+12-09 17:27:32.78491+00  |                1 |      
+     1 |                               | 2026-12-09
+ 17:44:02.149493+00
+ 78 |       75 | 2026-12-09 17:27:31.495+00 | 2026-
+12-09 17:43:29.753673+00 |              958 |      
+     2 |                               | 2026-12-09
+ 17:43:29.753673+00
+ 77 |       74 | 2026-12-09 17:27:31.478+00 | 2026-
+12-09 17:43:42.777893+00 |              971 |      
+     3 | 2026-12-09 17:43:21.013736+00 | 2026-12-09
+ 17:43:42.777893+00
+ 76 |       78 | 2026-12-09 17:08:16.471+00 | 2026-
+12-09 17:08:16.886573+00 |  
+    1 |                               | 2026-12-09
+ 17:43:56.218379+00
+ 75 |       76 | 2026-12-09 17:08:15.055+00 | 2026-
+12-09 17:08:16.449822+00 |                1 |      
+     1 |                               | 2026-12-09
+ 17:44:02.149493+00
+ 74 |       75 | 2026-12-09 17:08:15.041+00 | 2026-
+12-09 17:27:31.22573+00  |             1156 |      
+     2 |                               | 2026-12-09
+ 17:43:29.753673+00
+ 73 |       74 | 2026-12-09 17:08:15.013+00 | 2026-
+12-09 17:27:31.214332+00 |             1156 |      
+     3 |                               | 2026-12-09
+ 17:43:42.777893+00
+(15 rows)
+
+SELECT *
+FROM table_alerts
+ORDER BY id DESC
+LIMIT 15;
+id | table_id |   alert_type   |                  
+        message                          | is_resolved |          created_at           |          resolved_at          
+----+----------+----------------+-----------------------------------------------------------+-------------+-------------------------------+-------------------------------
+ 85 |       78 | NEEDS_CLEANING | T5 is empty and needs cleaning before next guests.        | t           | 2026-12-09 17:50:32.49834+00  | 2026-12-09 17:50:41.117028+00
+ 84 |       75 | NEEDS_CLEANING | T2 is empty and needs cleaning before next guests.        | t           | 2026-12-09 17:50:09.414584+00 | 2026-12-09 17:50:23.947424+00
+ 83 |       76 | NEEDS_CLEANING | T3 is empty and needs cleaning before next guests.        | t           | 2026-12-09 17:49:58.882275+00 | 2026-12-09 17:50:14.369204+00
+ 82 |       78 | NEEDS_CLEANING | T5 is empty and needs cleaning before next guests.        | t           | 2026-12-09 17:44:24.554057+00 | 2026-12-09 17:50:18.875473+00
+ 81 |       78 | NEEDS_CLEANING | T5 is empty and needs cleaning before next guests.        | t           | 2026-12-09 17:27:33.597256+00 | 2026-12-09 17:43:56.218379+00
+ 80 |       76 | NEEDS_CLEANING | T3 is empty and needs cleaning before next guests.        | t           | 2026-12-09 17:27:32.78491+00  | 2026-12-09 17:44:02.149493+00
+ 79 |       75 | NEEDS_CLEANING | T2 is empty and n
+eeds cleaning before next guests.        | t       
+    | 2026-12-09 17:27:31.22573+00  | 2026-12-09 17
+:27:31.492219+00
+ 78 |       74 | NEEDS_CLEANING | T1 is empty and n
+eeds cleaning before next guests.        | t       
+    | 2026-12-09 17:27:31.214332+00 | 2026-12-09 17
+:27:31.477828+00
+ 77 |       75 | UNSERVED_5MIN  | T2 has been seate
+d for 5+ minutes without waiter service. | t       
+    | 2026-12-09 17:13:23.179387+00 | 2026-12-09 17
+:43:29.753673+00
+ 76 |       74 | UNSERVED_5MIN  | T1 has been seate
+d for 5+ minutes without waiter service. | t       
+    | 2026-12-09 17:13:23.179387+00 | 2026-12-09 17
+:43:21.013736+00
+ 75 |       78 | NEEDS_CLEANING | T5 is empty and n
+eeds cleaning before next guests.        | t       
+    | 2026-12-09 17:08:16.886573+00 | 2026-12-09 17
+:27:33.263627+00
+ 74 |       76 | NEEDS_CLEANING | T3 is empty and n
+eeds cleaning before next guests.        | t       
+    | 2026-12-09 17:08:16.449822+00 | 2026-12-09 17
+:27:31.508449+00
+ 73 |       74 | NEEDS_CLEANING | T1 is empty and n
+eeds cleaning before next guests.        | t       
+    | 2026-12-09 16:51:52.106381+00 | 2026-12-09 16
+:51:54.078073+00
+ 72 |       75 | NEEDS_CLEANING | T2 is empty and n
+eeds cleaning before next guests.        | t       
+    | 2026-12-09 16:51:46.122552+00 | 2026-12-09 16
+:51:47.6002+00
+71 |       75 | UNSERVED_5MIN  | T2 has been seated for 5+ minutes without waiter service. | t           | 2026-12-09 16:47:46.771453+00 | 2026-12-09 16:51:43.404816+00
+(15 rows)
+
+SELECT id, table_code, status, occupant_count, seated_at, needs_cleaning_since, cleaned_at
+FROM floor_tables
+ORDER BY id;
+id | table_code | status | occupant_count | seated_at | needs_cleaning_since | waiter_acknowledged_at | camera_source |          updated_at           
+----+------------+--------+----------------+-----------+----------------------+------------------------+---------------+-------------------------------
+ 74 | T1         | FREE   |              0 |           |                      |                        | virtual-cam-1 | 2026-12-09 17:50:28.497025+00
+ 75 | T2         | FREE   |              0 |           |                      |                        | virtual-cam-1 | 2026-12-09 17:50:23.947424+00
+ 76 | T3         | FREE   |              0 |           |                      |                        | virtual-cam-1 | 2026-12-09 17:50:37.304806+00
+ 77 | T4         | FREE   |              0 |           |                      |                        | virtual-cam-1 | 2026-12-09 17:50:39.542797+00
+ 78 | T5         | FREE   |              0 |           |                      |                        | virtual-cam-1 | 2026-12-09 17:50:41.117028+00
+(5 rows)
+
+
+                                                           Table "public.floor_tables"
+         Column         |           Type           | Collation | Nullable |                       Default                       | Storage  | Compression | Stats target | Description 
+------------------------+--------------------------+-----------+----------+-----------------------------------------------------+----------+-------------+--------------+-------------
+ id                     | integer                  |           | not null | nextval('floor_tables_id_seq'::regclass)            | plain    |             |              | 
+ table_code             | character varying(32)    |           | not null |                                                     | extended |             |              | 
+ display_name           | character varying(64)    |           | not null |                                                     | extended |             
+:
+ grid_row               | integer                  |           | not null | 1                                                   | plain    |             |              | 
+ grid_col               | integer                  |           | not null | 1                                                   | plain    |             |              | 
+ layout_rows            | integer                  |           | not null | 2                                                   | plain    |             |              | 
+ layout_cols            | integer                  |           | not null | 3                                                   | plain    |             |              | 
+ capacity               | integer                  |           | not null | 4                                                   | plain    |             |              | 
+ status                 | character varying(24)    |           | not null | 'FREE'::character varying                           | extended |             |              | 
+ occupant_count         | integer                  |           | not null | 0                                                   | plain    |             |              | 
+ seated_at              | timestamp with time zone |           |          |                                                     | plain    |             |              | 
+ waiter_acknowledged_at | timestamp with time zone |           |          |                                                     | plain    |             
+|              | 
+needs_cleaning_since   | timestamp with time zone 
+|           |          |                           
+                          | plain    |             
+|              | 
+ camera_source          | character varying(255)   
+|           |          | 'virtual-cam-1'::character
+ varying                  | extended |             
+|              | 
+ camera_zone            | jsonb                    
+|           |          | '{"h": 0.25, "w": 0.25, "x
+": 0.1, "y": 0.1}'::jsonb | extended |             
+|              | 
+ updated_at             | timestamp with time zone 
+|           | not null | now()                     
+                          | plain    |             
+|              | 
+Indexes:
+    "floor_tables_pkey" PRIMARY KEY, btree (id)
+    "floor_tables_table_code_key" UNIQUE CONSTRAINT
+, btree (table_code)
+Check constraints:
+    "floor_tables_status_check" CHECK (status::text
+ = ANY (ARRAY['FREE'::character varying, 'OCCUPIED'
+::character varying, 'NEEDS_CLEANING'::character va
+rying]::text[]))
+Referenced by:
+    TABLE "table_alerts" CONSTRAINT "table_alerts_t
+able_id_fkey" FOREIGN KEY (table_id) REFERENCES flo
+or_tables(id) ON DELETE CASCADE
+  TABLE "table_occupancy_sessions" CONSTRAINT "ta
+ble_occupancy_sessions_table_id_fkey" FOREIGN KEY (
+table_id) REFERENCES floor_tables(id) ON DELETE CAS
+CADE
+Access method: heap
+
+\d+ table_occupancy_sessions
+  Table "public.table_occupancy_sessions"
+      Column      |           Type           | Collation | Nullable |                       Default                        | Storage | Compression | Stats target | Description 
+------------------+--------------------------+-----------+----------+------------------------------------------------------+---------+-------------+--------------+-------------
+ id               | integer                  |           | not null | nextval('table_occupancy_sessions_id_seq'::regclass) | plain   |             |              | 
+ table_id         | integer                  |           | not null |                                                      | plain   |             |              | 
+ started_at       | timestamp with time zone |           | not null |                                                      | plain   |             |              | 
+ ended_at         | timestamp with time zone |           |          |                                                      | plain   |             |              | 
+ duration_seconds | integer                  |           |          |                                                      | plain   |             |     
+  peak_guests      | integer                  |     
+      | not null | 1                               
+                     | plain   |             |     
+         | 
+ waiter_served_at | timestamp with time zone |     
+      |          |                                 
+                     | plain   |             |     
+         | 
+ cleaned_at       | timestamp with time zone |     
+      |          |                                 
+                     | plain   |             |     
+         | 
+Indexes:
+    "table_occupancy_sessions_pkey" PRIMARY KEY, bt
+ree (id)
+    "idx_table_sessions_started" btree (started_at 
+DESC)
+Foreign-key constraints:
+    "table_occupancy_sessions_table_id_fkey" FOREIG
+N KEY (table_id) REFERENCES floor_tables(id) ON DEL
+ETE CASCADE
+Access method: heap
+
+    Table "public.table_alerts"
+   Column    |           Type           | Collation | Nullable |                 Default                  | Storage  | Compression | Stats target | Description 
+-------------+--------------------------+-----------+----------+------------------------------------------+----------+-------------+--------------+-------------
+ id          | integer                  |           | not null | nextval('table_alerts_id_seq'::regclass) | plain    |             |              | 
+ table_id    | integer                  |           | not null |                                          | plain    |             |              | 
+ alert_type  | character varying(32)    |           | not null |                                          | extended |             |              | 
+ message     | text                     |           | not null |                                          | extended |             |              | 
+ is_resolved | boolean                  |           | not null | false                                    | plain    |             |              | 
+ created_at  | timestamp with time zone |           | not null | now()                                    | plain    |             |              | 
+ resolved_at | timestamp with time zone |           |          |      
+   | plain    |             |              | 
+Indexes:
+    "table_alerts_pkey" PRIMARY KEY, btree (id)
+    "idx_table_alerts_active" btree (is_resolved, c
+reated_at DESC)
+Check constraints:
+    "table_alerts_alert_type_check" CHECK (alert_ty
+pe::text = ANY (ARRAY['UNSERVED_5MIN'::character va
+rying, 'NEEDS_CLEANING'::character varying]::text[]
+))
+Foreign-key constraints:
+    "table_alerts_table_id_fkey" FOREIGN KEY (table
+_id) REFERENCES floor_tables(id) ON DELETE CASCADE
+Access method: heap
+
+(END)         
+
+docker exec -i inventory_postgres psql -U postgres -d inventory_db <<'EOF'
+\pset pager off
+\d+ floor_tables
+\d+ table_occupancy_sessions
+\d+ table_alerts
+
+SELECT
+  tc.table_name,
+  tc.constraint_name,
+  tc.constraint_type,
+  pg_get_constraintdef(c.oid) AS definition
+FROM information_schema.table_constraints tc
+JOIN pg_constraint c
+  ON c.conname = tc.constraint_name
+WHERE tc.table_schema = 'public'
+  AND tc.table_name IN ('floor_tables', 'table_occupancy_sessions', 'table_alerts')
+ORDER BY tc.table_name, tc.constraint_type, tc.constraint_name;
+
+SELECT
+  tablename,
+  indexname,
+  indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename IN ('floor_tables', 'table_occupancy_sessions', 'table_alerts')
+ORDER BY tablename, indexname;
+EOF
+
+\d+: extra argument "SELECT" ignored
+\d+: extra argument "tc.table_name," ignored
+\d+: extra argument "tc.constraint_name," ignored
+\d+: extra argument "tc.constraint_type," ignored
+\d+: extra argument "pg_get_constraintdef(c.oid)" ignored
+\d+: extra argument "AS" ignored
+\d+: extra argument "definition" ignored
+\d+: extra argument "FROM" ignored
+\d+: extra argument "information_schema.table_constraints" ignored
+\d+: extra argument "tc" ignored
+\d+: extra argument "JOIN" ignored
+\d+: extra argument "pg_constraint" ignored
+\d+: extra argument "c" ignored
+\d+: extra argument "ON" ignored
+\d+: extra argument "c.conname" ignored
+\d+: extra argument "=" ignored
+\d+: extra argument "tc.constraint_name" ignored
+\d+: extra argument "WHERE" ignored
+\d+: extra argument "tc.table_schema" ignored
+\d+: extra argument "=" ignored
+\d+: extra argument "public" ignored
+\d+: extra argument "AND" ignored
+\d+: extra argument "tc.table_name" ignored
+\d+: extra argument "IN" ignored
+\d+: extra argument "(floor_tables," ignored
+\d+: extra argument "table_occupancy_sessions," ignored
+\d+: extra argument "table_alerts)" ignored
+\d+: extra argument "ORDER" ignored
+\d+: extra argument "BY" ignored
+\d+: extra argument "tc.table_name," ignored
+\d+: extra argument "tc.constraint_type," ignored
+\d+: extra argument "tc.constraint_name;" ignored
+\d+: extra argument "SELECT" ignored
+\d+: extra argument "tablename," ignored
+\d+: extra argument "indexname," ignored
+\d+: extra argument "indexdef" ignored
+\d+: extra argument "FROM" ignored
+\d+: extra argument "pg_indexes" ignored
+\d+: extra argument "WHERE" ignored
+\d+: extra argument "schemaname" ignored
+\d+: extra argument "=" ignored
+\d+: extra argument "public" ignored
+\d+: extra argument "AND" ignored
+\d+: extra argument "tablename" ignored
+\d+: extra argument "IN" ignored
+\d+: extra argument "(floor_tables," ignored
+\d+: extra argument "table_occupancy_sessions," ignored
+\d+: extra argument "table_alerts)" ignored
+\d+: extra argument "ORDER" ignored
+\d+: extra argument "BY" ignored
+\d+: extra argument "tablename," ignored
+\d+: extra argument "indexname;" ignored
+\d+: extra argument "EOF" ignored

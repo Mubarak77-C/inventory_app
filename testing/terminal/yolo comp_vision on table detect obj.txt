@@ -8133,3 +8133,35 @@ Pager usage is off.
  idx_table_sessions_started    | CREATE INDEX idx_table_sessions_started ON public.table_occupancy_sessions USING btree (started_at DESC)
  table_occupancy_sessions_pkey | CREATE UNIQUE INDEX table_occupancy_sessions_pkey ON public.table_occupancy_sessions USING btree (id)
 (6 rows)
+
+######
+our database integrity results
+Your latest checks are encouraging:
+Check	Result	Assessment
+Multiple active sessions per table	0 duplicates	Good
+Active sessions currently	0	No active test sessions
+Duplicate unresolved alerts per table	0 duplicates	Good
+Unique active-session index	Missing	Needs improvement
+Table status constraint	Present	Good
+Unique table code	Present	Good
+
+
+One important improvement is a unique partial index preventing multiple active sessions for the same table.
+
+Since your duplicate check returned zero rows, we have no existing duplicate active sessions blocking this improvement.
+
+The intended SQL is:
+CREATE UNIQUE INDEX
+idx_one_active_session_per_table
+ON table_occupancy_sessions (table_id)
+WHERE ended_at IS NULL;
+
+This is a database-level safeguard, not just application-level validation
+
+docker exec -i inventory_postgres psql -U postgres -d inventory_db <<'EOF'
+CREATE UNIQUE INDEX
+idx_one_active_session_per_table
+ON table_occupancy_sessions (table_id)
+WHERE ended_at IS NULL;
+EOF
+CREATE INDEX

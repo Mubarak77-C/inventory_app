@@ -8031,3 +8031,105 @@ ORDER BY tablename, indexname;
  table_occupancy_sessions | idx_table_sessions_started    | CREATE INDEX idx_table_sessions_started ON public.table_occupancy_sessions USING btree (started_at DESC)
  table_occupancy_sessions | table_occupancy_sessions_pkey | CREATE UNIQUE INDEX table_occupancy_sessions_pkey ON public.table_occupancy_sessions USING btree (id)
 (6 rows)
+
+
+This checks:
+1. Whether any table has multiple active sessions.
+2. How many sessions are currently active.
+3. Whether duplicate unresolved alerts exist per table.
+4. The actual database constraints.
+5. The indexes currently installed
+
+
+docker exec -i inventory_postgres psql -U postgres -d inventory_db <<'EOF'
+\pset pager off
+
+SELECT
+    table_id,
+    COUNT(*) AS active_sessions
+FROM table_occupancy_sessions
+WHERE ended_at IS NULL
+GROUP BY table_id
+HAVING COUNT(*) > 1;
+
+SELECT
+    COUNT(*) AS total_active_sessions
+FROM table_occupancy_sessions
+WHERE ended_at IS NULL;
+
+SELECT
+    table_id,
+    COUNT(*) AS active_alerts
+FROM table_alerts
+WHERE is_resolved = FALSE
+GROUP BY table_id
+HAVING COUNT(*) > 1;
+
+SELECT
+    conname,
+    pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'floor_tables'::regclass;
+
+SELECT
+    indexname,
+    indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+AND tablename IN (
+    'floor_tables',
+    'table_occupancy_sessions',
+    'table_alerts'
+)
+ORDER BY tablename, indexname;
+
+EOF
+
+\pset pager off
+
+SELECT
+    table_id,
+    COUNT(*) AS active_sessions
+FROM table_occupancy_sessions
+WHERE ended_at IS NULL
+GROUP BY table_id
+HAVING COUNT(*) > 1;
+
+SELECT
+    COUNT(*) AS total_active_sessions
+FROM table_occupancy_sessions
+WHERE ended_at IS NULL;
+
+SELECT
+    table_id,
+EOFER BY tablename, indexname;,::regclass;
+Pager usage is off.
+ table_id | active_sessions 
+----------+-----------------
+(0 rows)
+
+ total_active_sessions 
+-----------------------
+                     0
+(1 row)
+
+ table_id | active_alerts 
+----------+---------------
+(0 rows)
+
+           conname           |                                                              pg_get_constraintdef                                                               
+-----------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------
+ floor_tables_pkey           | PRIMARY KEY (id)
+ floor_tables_status_check   | CHECK (((status)::text = ANY ((ARRAY['FREE'::character varying, 'OCCUPIED'::character varying, 'NEEDS_CLEANING'::character varying])::text[])))
+ floor_tables_table_code_key | UNIQUE (table_code)
+(3 rows)
+
+           indexname           |                                                 indexdef                                                 
+-------------------------------+----------------------------------------------------------------------------------------------------------
+ floor_tables_pkey             | CREATE UNIQUE INDEX floor_tables_pkey ON public.floor_tables USING btree (id)
+ floor_tables_table_code_key   | CREATE UNIQUE INDEX floor_tables_table_code_key ON public.floor_tables USING btree (table_code)
+ idx_table_alerts_active       | CREATE INDEX idx_table_alerts_active ON public.table_alerts USING btree (is_resolved, created_at DESC)
+ table_alerts_pkey             | CREATE UNIQUE INDEX table_alerts_pkey ON public.table_alerts USING btree (id)
+ idx_table_sessions_started    | CREATE INDEX idx_table_sessions_started ON public.table_occupancy_sessions USING btree (started_at DESC)
+ table_occupancy_sessions_pkey | CREATE UNIQUE INDEX table_occupancy_sessions_pkey ON public.table_occupancy_sessions USING btree (id)
+(6 rows)

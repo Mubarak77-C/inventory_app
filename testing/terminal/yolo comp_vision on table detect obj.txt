@@ -7929,3 +7929,105 @@ EOF
 \d+: extra argument "tablename," ignored
 \d+: extra argument "indexname;" ignored
 \d+: extra argument "EOF" ignored
+
+inventory_db-# \d+
+List of relations
+ Schema |              Name               |   Type   |  Owner   | Persistence | Access method |    Size    | Description 
+--------+---------------------------------+----------+----------+-------------+---------------+------------+-------------
+ public | categories                      | table    | postgres | permanent   | heap          | 16 kB      | 
+ public | categories_id_seq               | sequence | postgres | permanent   |               | 8192 bytes | 
+ public | chat_history                    | table    | postgres | permanent   | heap          | 64 kB      | 
+ public | chat_history_id_seq             | sequence | postgres | permanent   |               | 8192 bytes | 
+ public | customers                       | table    | my_user  | permanent   | heap          | 16 kB      | 
+ public | customers_id_seq                | sequence | my_user  | permanent   |               | 8192 bytes | 
+ public | floor_tables                    | table    | my_user  | permanent   | heap          | 48 kB      | 
+ public | floor_tables_id_seq             | sequence | my_user  | permanent   |               | 8192 bytes | 
+ public | items                           | table    | postgres | permanent   | heap          | 192 kB     | 
+ public | items_id_seq                    | sequence | postgres | permanent   |               | 8192 bytes | 
+ public | order_items                     | table    | my_user  | permanent   | heap          | 8192 bytes | 
+ public | order_items_id_seq              | sequence | my_user  | permanent   |               | 8192 bytes | 
+ public | order_status_history            | table    | my_user  | permanent   | heap          | 48 kB      | 
+ public | order_status_history_id_seq     | sequence | my_user  | permanent   |               | 8192 bytes | 
+ public | orders                          | table    | my_user  | permanent   | heap          | 56 kB      | 
+ public | orders_id_seq                   | sequence | my_user  | permanent   |               | 8192 bytes | 
+ public | payment_attempts                | table    | my_user  | permanent   | heap          | 16 kB      | 
+ public | payment_attempts_id_seq         | sequence | my_user  | permanent   |               | 8192 bytes | 
+ public | payment_webhook_events          | table    | my_user  | permanent   | heap          | 16 kB      | 
+ public | session                         | table    | my_user  | permanent   | heap          | 48 kB      | 
+ public | table_alerts                    | table    | my_user  | permanent   | heap          | 32 kB      | 
+ public | table_alerts_id_seq             | sequence | my_user  | permanent   |               | 8192 bytes | 
+ public | table_occupancy_sessions        | table    | my_user  | permanent   | heap          | 40 kB      | 
+ public | table_occupancy_sessions_id_seq | sequence | my_user  | permanent   |               | 8192 bytes | 
+ public | users                           | table    | my_user  | permanent   | heap          | 16 kB      | 
+ public | users_id_seq                    | sequence | my_user  | permanent   |               | 8192 bytes | 
+(26 rows)
+
+inventory_db-# pg_indexes
+inventory_db-# List of relations
+ Schema |              Name               |   Type   |  Owner   | Persistence | Access method |    Size    | Description 
+--------+---------------------------------+----------+----------+-------------+---------------+------------+-------------
+ public | categories                      | table    | postgres | permanent   | heap          | 16 kB      | 
+ public | categories_id_seq               | sequence | postgres | permanent   |               | 8192 bytes | 
+ public | chat_history                    | table    | postgres | permanent   | heap          | 64 kB      | 
+ public | chat_history_id_seq             | sequence | postgres | permanent   |               | 8192 bytes | 
+ public | customers                       | table    | my_user  | permanent   | heap          | 16 kB inventory_db-# permanent   |               | 8192 b
+inventory_db-# 
+
+##
+"Database command to fetch each table and verifying column missing to do with edge case security purpose like camera of so column will create where customer are occupant on table and so ahead somethinig should be there to stop technical fault rather than our system db "
+All 3 telemetry tables exist and have active data/size:
+
+    floor_tables (48 kB, owner my_user)
+
+    table_alerts (32 kB, owner my_user)
+
+    table_occupancy_sessions (40 kB, owner my_user)
+
+Why pg_indexes didn't run: pg_indexes is a PostgreSQL system view—it needs a SELECT statement ending with ; to print indexes.
+
+\d+ floor_tables
+\d+ table_occupancy_sessions
+\d+ table_alerts
+SELECT tablename, indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename IN ('floor_tables', 'table_occupancy_sessions', 'table_alerts')
+ORDER BY tablename, indexname;
+
+
+SELECT conname, contype, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid IN (
+  'public.floor_tables'::regclass,
+  'public.table_occupancy_sessions'::regclass,
+  'public.table_alerts'::regclass
+)
+ORDER BY conrelid::regclass::text, conname;
+    conname                 | contype |                                                              pg_get_constraintdef                                                               
+----------------------------------------+---------+-------------------------------------------------------------------------------------------------------------------------------------------------
+ floor_tables_pkey                      | p       | PRIMARY KEY (id)
+ floor_tables_status_check              | c       | CHECK (((status)::text = ANY ((ARRAY['FREE'::character varying, 'OCCUPIED'::character varying, 'NEEDS_CLEANING'::character varying])::text[])))
+ floor_tables_table_code_key            | u       | UNIQUE (table_code)
+ table_alerts_alert_type_check          | c       | CHECK (((alert_type)::text = ANY ((ARRAY['UNSERVED_5MIN'::character varying, 'NEEDS_CLEANING'::character varying])::text[])))
+ table_alerts_pkey                      | p       | PRIMARY KEY (id)
+ table_alerts_table_id_fkey             | f       | FOREIGN KEY (table_id) REFERENCES floor_tables(id) ON DELETE CASCADE
+ table_occupancy_sessions_pkey          | p       | PRIMARY KEY (id)
+ table_occupancy_sessions_table_id_fkey | f       | FOREIGN KEY (table_id) REFERENCES floor_tables(id) ON DELETE CASCADE
+(8 rows)
+
+
+
+inventory_db=# SELECT tablename, indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename IN ('floor_tables', 'table_occupancy_sessions', 'table_alerts')
+ORDER BY tablename, indexname;
+        tablename         |           indexname           |                                                 indexdef                                                 
+--------------------------+-------------------------------+----------------------------------------------------------------------------------------------------------
+ floor_tables             | floor_tables_pkey             | CREATE UNIQUE INDEX floor_tables_pkey ON public.floor_tables USING btree (id)
+ floor_tables             | floor_tables_table_code_key   | CREATE UNIQUE INDEX floor_tables_table_code_key ON public.floor_tables USING btree (table_code)
+ table_alerts             | idx_table_alerts_active       | CREATE INDEX idx_table_alerts_active ON public.table_alerts USING btree (is_resolved, created_at DESC)
+ table_alerts             | table_alerts_pkey             | CREATE UNIQUE INDEX table_alerts_pkey ON public.table_alerts USING btree (id)
+ table_occupancy_sessions | idx_table_sessions_started    | CREATE INDEX idx_table_sessions_started ON public.table_occupancy_sessions USING btree (started_at DESC)
+ table_occupancy_sessions | table_occupancy_sessions_pkey | CREATE UNIQUE INDEX table_occupancy_sessions_pkey ON public.table_occupancy_sessions USING btree (id)
+(6 rows)

@@ -11370,3 +11370,74 @@ content = content.replace(old_resolve_line, new_alert_logic, 1)
 path.write_text(content)
 print("SUCCESS: All three targeted edits applied.")
 PY
+
+Step 1 — Check current table states
+Enter PostgreSQL from Ubuntu Terminal:
+docker exec -it inventory_postgres psql -U postgres -d inventory_db
+
+At the inventory_db=# prompt, run:
+SELECT id, table_code, capacity, status, occupant_count
+FROM public.floor_tables
+ORDER BY id;
+inventory_db=# SELECT id, table_code, capacity, status, occupant_count
+FROM public.floor_tables
+ORDER BY id;
+ id | table_code | capacity | status | occupant_count 
+----+------------+----------+--------+----------------
+ 74 | T1         |        4 | FREE   |              0
+ 75 | T2         |        4 | FREE   |              0
+ 76 | T3         |        4 | FREE   |              0
+ 77 | T4         |        4 | FREE   |              0
+ 78 | T5         |        4 | FREE   |              0
+(5 rows)
+Step 2 — Verify the new alert type is allowed
+SELECT conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'public.table_alerts'::regclass
+AND conname = 'table_alerts_alert_type_check';
+          conname            |                                                                           pg_get_constraintdef                                                                            
+-------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ table_alerts_alert_type_check | CHECK (((alert_type)::text = ANY ((ARRAY['UNSERVED_5MIN'::character varying, 'NEEDS_CLEANING'::character varying, 'MAX_CAPACITY_EXCEEDED'::character varying])::text[])))
+(1 row)
+
+Step 3 — Check existing unresolved alerts
+SELECT table_id, alert_type, message
+FROM public.table_alerts
+WHERE is_resolved = FALSE
+ORDER BY created_at DESC;
+Send me all three outputs.
+
+Then we'll test the actual Node.js model with a controlled table and verify:
+- 6 guests: occupied, no capacity alert.
+- 7 guests: occupied, capacity alert.
+- Back to 6 guests: alert resolved.
+We'll avoid changing your camera detection pipeline.
+
+inventory_db=# SELECT id, table_code, capacity, status, occupant_count
+FROM public.floor_tables
+ORDER BY id;
+ id | table_code | capacity | status | occupant_count 
+----+------------+----------+--------+----------------
+ 74 | T1         |        4 | FREE   |              0
+ 75 | T2         |        4 | FREE   |              0
+ 76 | T3         |        4 | FREE   |              0
+ 77 | T4         |        4 | FREE   |              0
+ 78 | T5         |        4 | FREE   |              0
+(5 rows)
+
+inventory_db=# SELECT conname, pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'public.table_alerts'::regclass
+AND conname = 'table_alerts_alert_type_check';
+inventory_db=# SELECT table_id, alert_type, message
+FROM public.table_alerts
+WHERE is_resolved = FALSE
+ORDER BY created_at DESC;
+ table_id | alert_type | message 
+----------+------------+---------
+(0 rows)
+Good. The database checks confirm:
+- The MAX_CAPACITY_EXCEEDED alert type is now permitted by the database constraint.
+- Tables T1–T5 are all FREE, with capacity 4 and zero occupants.
+- There are currently no unresolved alerts.
+- Your existing table data is in a clean state for a controlled test.

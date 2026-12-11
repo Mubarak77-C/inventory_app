@@ -8602,3 +8602,100 @@ Step 1C: Rebuild app & Verify Step 1 End-to-End
 Restart the Node container and verify that:
 cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
 docker-compose up -d --build app
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+sed -n '48,85p' models/tableModel.js
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(
+      "DELETE FROM public.table_alerts WHERE is_resolved = FALSE",
+    );
+    await client.query("DELETE FROM public.floor_tables");
+
+    for (let i = 0; i < count; i++) {
+      const code = `T${i + 1}`;
+      const r = Math.floor(i / gridCols) + 1;
+      const c = (i % gridCols) + 1;
+      const zoneW = Number((1 / Math.max(gridCols, 2)).toFixed(3));
+      const zoneH = Number((1 / Math.max(gridRows, 2)).toFixed(3));
+      const zoneX = Number(
+        Math.min(0.85, ((i % gridCols) / Math.max(gridCols, 1)) * 0.85).toFixed(
+          3,
+        ),
+      );
+      const zoneY = Number(
+        Math.min(
+          0.85,
+          (Math.floor(i / gridCols) / Math.max(gridRows, 1)) * 0.85,
+        ).toFixed(3),
+      );
+
+      await client.query(
+        `
+      INSERT INTO public.floor_tables (
+        table_code, display_name, grid_row, grid_col,
+        layout_rows, layout_cols, capacity, status, occupant_count,
+        camera_source, camera_zone
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, 'FREE', 0, $8, $9::jsonb)
+    `,
+        [
+          code,
+
+
+          ##
+          cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+node -e '
+const fs = require("fs");
+let model = fs.readFileSync("models/tableModel.js", "utf8");
+
+model = model.replace(
+  /async function generateGridLayout\(\{\s*tableCount,\s*rows,\s*cols,\s*defaultCapacity\s*=\s*4,\s*cameraSource\s*=\s*"virtual-cam-1"\s*\}\)/,
+  "async function generateGridLayout({ tableCount, rows, cols, defaultCapacity = 4, cameraSource = \"virtual-cam-1\", forceReset = false })"
+);
+
+const beginBlock = "await client.query(\"BEGIN\");";
+const guardBlock = `await client.query("BEGIN");
+    if (!forceReset) {
+      const busyRes = await client.query(\`
+        SELECT
+          COUNT(*) FILTER (WHERE status <> '\''FREE'\'') AS active_tables,
+          (SELECT COUNT(*) FROM public.table_alerts WHERE is_resolved = FALSE) AS open_alerts
+        FROM public.floor_tables
+      \`);
+      const activeTables = Number(busyRes.rows[0]?.active_tables || 0);
+      const openAlerts = Number(busyRes.rows[0]?.open_alerts || 0);
+      if (activeTables > 0 || openAlerts > 0) {
+        await client.query("ROLLBACK");
+        const err = new Error(\`Cannot rebuild grid: \${activeTables} table(s) occupied/cleaning and \${openAlerts} alert(s) active. Clear/free tables first or check Force Reset.\`);
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+    await client.query(\`
+      UPDATE public.table_occupancy_sessions
+      SET ended_at = NOW(),
+          duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)
+      WHERE ended_at IS NULL
+    \`);
+    await client.query(\`
+      UPDATE public.table_alerts
+      SET is_resolved = TRUE, resolved_at = NOW()
+      WHERE is_resolved = FALSE
+    \`);`;
+
+if (model.includes(beginBlock) && !model.includes("active_tables")) {
+  model = model.replace(beginBlock, guardBlock);
+  fs.writeFileSync("models/tableModel.js", model, "utf8");
+  console.log("Wired forceReset guard + session/alert cleanup in models/tableModel.js");
+} else {
+  console.log("Already wired or BEGIN block check needed.");
+}
+' && node -c models/tableModel.js
+
+Wired forceReset guard + session/alert cleanup in models/tableModel.js
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker-compose up -d --build app

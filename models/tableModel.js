@@ -49,6 +49,33 @@ async function generateGridLayout({
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    if (!forceReset) {
+      const busyRes = await client.query(`
+        SELECT
+          COUNT(*) FILTER (WHERE status <> 'FREE') AS active_tables,
+          (SELECT COUNT(*) FROM public.table_alerts WHERE is_resolved = FALSE) AS open_alerts
+        FROM public.floor_tables
+      `);
+      const activeTables = Number(busyRes.rows[0]?.active_tables || 0);
+      const openAlerts = Number(busyRes.rows[0]?.open_alerts || 0);
+      if (activeTables > 0 || openAlerts > 0) {
+        await client.query("ROLLBACK");
+        const err = new Error(`Cannot rebuild grid: ${activeTables} table(s) occupied/cleaning and ${openAlerts} alert(s) active. Clear/free tables first or check Force Reset.`);
+        err.statusCode = 409;
+        throw err;
+      }
+    }
+    await client.query(`
+      UPDATE public.table_occupancy_sessions
+      SET ended_at = NOW(),
+          duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)
+      WHERE ended_at IS NULL
+    `);
+    await client.query(`
+      UPDATE public.table_alerts
+      SET is_resolved = TRUE, resolved_at = NOW()
+      WHERE is_resolved = FALSE
+    `);
     await client.query(
       "DELETE FROM public.table_alerts WHERE is_resolved = FALSE",
     );

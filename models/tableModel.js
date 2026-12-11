@@ -209,7 +209,12 @@ async function setTableState(tableId, { status, occupantCount = 0 }) {
         [tableId, guests, seatedAt, ackAt],
       );
 
-      if (table.status !== "OCCUPIED") {
+      const openSessionRes = await client.query(
+        "SELECT id FROM public.table_occupancy_sessions WHERE table_id = $1 AND ended_at IS NULL LIMIT 1",
+        [tableId],
+      );
+
+      if (table.status !== "OCCUPIED" && openSessionRes.rowCount === 0) {
         await client.query(
           `
         INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)

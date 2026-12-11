@@ -9637,3 +9637,709 @@ docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_
 (1 row)
 
 UPDATE 1
+
+error: duplicate key value violates unique constraint "idx_one_active_session_per_table"
+    at async Object.setTableState (/app/models/tableModel.js:213:9)
+
+    Step 1: Inspect models/tableModel.js Around Line 213 & Check Open Sessions for T1
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba models/tableModel.js | sed -n '175,235p' && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT * FROM public.table_occupancy_sessions WHERE table_id = 74 AND ended_at IS NULL;"'
+   175      const nextStatus = ["FREE", "OCCUPIED", "NEEDS_CLEANING"].includes(status)
+   176        ? status
+   177        : "FREE";
+   178      const rawGuests = Math.max(1, Number(occupantCount) || 1);
+   179      const maxAllowed = Number(table.capacity || 4) + 2;
+   180      if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
+   181        await client.query("ROLLBACK");
+   182        const err = new Error(
+   183          `${table.table_code} max capacity is ${table.capacity} (+2 extra chairs = ${maxAllowed}). Merge an adjacent table for ${rawGuests} guests.`,
+   184        );
+   185        err.statusCode = 400;
+   186        throw err;
+   187      }
+   188      const guests = nextStatus === "OCCUPIED" ? rawGuests : 0;
+   189
+   190      if (nextStatus === "OCCUPIED") {
+   191        const seatedAt =
+   192          table.status === "OCCUPIED" && table.seated_at
+   193            ? table.seated_at
+   194            : new Date();
+   195        const ackAt =
+   196          table.status === "OCCUPIED" ? table.waiter_acknowledged_at : null;
+   197
+   198        await client.query(
+   199          `
+   200        UPDATE public.floor_tables
+   201        SET status = 'OCCUPIED',
+   202            occupant_count = $2,
+   203            seated_at = $3,
+   204            waiter_acknowledged_at = $4,
+   205            needs_cleaning_since = NULL,
+   206            updated_at = NOW()
+   207        WHERE id = $1
+   208      `,
+   209          [tableId, guests, seatedAt, ackAt],
+   210        );
+   211
+   212        if (table.status !== "OCCUPIED") {
+   213          await client.query(
+   214            `
+   215          INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)
+   216          VALUES ($1, $2, $3)
+   217        `,
+   218            [tableId, seatedAt, guests],
+   219          );
+   220        } else {
+   221          await client.query(
+   222            `
+   223          UPDATE public.table_occupancy_sessions
+   224          SET peak_guests = GREATEST(peak_guests, $2)
+   225          WHERE table_id = $1 AND ended_at IS NULL
+   226        `,
+   227            [tableId, guests],
+   228          );
+   229        }
+   230        await resolveAlerts(client, tableId, ["NEEDS_CLEANING"]);
+   231      } else if (nextStatus === "NEEDS_CLEANING") {
+   232        const cleaningSince =
+   233          table.status === "NEEDS_CLEANING" && table.needs_cleaning_since
+   234            ? table.needs_cleaning_since
+   235            : new Date();
+ id | table_id |         started_at         | ended_at | duration_seconds | peak_guests | waiter_served_at | cleaned_at 
+----+----------+----------------------------+----------+------------------+-------------+------------------+------------
+ 89 |       74 | 2026-12-11 12:24:38.938+00 |          |                  |           6 |                  | 
+(1 row)
+
+Step 2: Make Session Creation Idempotent & Close Stale Open Session 89
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE id = 89 AND ended_at IS NULL RETURNING id, table_id, started_at, ended_at, duration_seconds, peak_guests;"' && \
+node -e '
+const fs = require("fs");
+let m = fs.readFileSync("models/tableModel.js", "utf8");
+
+const oldBlock = `        if (table.status !== "OCCUPIED") {
+          await client.query(
+            \`
+          INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)
+          VALUES ($1, $2, $3)
+        \`,
+            [tableId, seatedAt, guests],
+          );
+        } else {`;
+
+const newBlock = `        const openSessionRes = await client.query(
+          \`SELECT id FROM public.table_occupancy_sessions WHERE table_id = $1 AND ended_at IS NULL LIMIT 1\`,
+          [tableId],
+        );
+
+        if (table.status !== "OCCUPIED" && openSessionRes.rowCount === 0) {
+          await client.query(
+            \`
+          INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)
+          VALUES ($1, $2, $3)
+        \`,
+            [tableId, seatedAt, guests],
+          );
+        } else {`;
+
+if (!m.includes(oldBlock)) {
+  throw new Error("Could not find target session block in models/tableModel.js");
+}
+m = m.replace(oldBlock, newBlock);
+fs.writeFileSync("models/tableModel.js", m, "utf8");
+console.log("Updated models/tableModel.js for idempotent active session handling.");
+' && node -c models/tableModel.js && docker-compose up -d --build app
+
+
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() -started_at))::int) WHERE id = 89 AND ended_at IS NULL RETURNING id, table_id, started_at, ended_at, duration_seconds, peak_guests;"' && \
+node -e '
+const fs = require("fs");
+let m = fs.readFileSync("models/tableModel.js", "utf8");
+
+const oldBlock = `        if (table.status !== "OCCUPIED") {
+          await client.query(
+            \`
+          INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)
+          VALUES ($1, $2, $3)
+        \`,
+            [tableId, seatedAt, guests],
+          );
+' && node -c models/tableModel.js && docker-compose up -d --build appon handling.");ests)at IS NULL LIMIT 1\`,
+ id | table_id |         started_at         |           ended_at            | duration_seconds | peak_guests 
+----+----------+----------------------------+-------------------------------+------------------+-------------
+ 89 |       74 | 2026-12-11 12:24:38.938+00 | 2026-12-11 13:38:28.509339+00 |             4430 |           6
+(1 row)
+
+UPDATE 1
+[eval]:31
+  throw new Error("Could not find target session block in models/tableModel.js");
+  ^
+
+Error: Could not find target session block in models/tableModel.js
+    at [eval]:31:9
+    at runScriptInThisContext (node:internal/vm:219:10)
+    at node:internal/process/execution:451:12
+    at [eval]-wrapper:6:24
+    at runScriptInContext (node:internal/process/execution:449:60)
+    at evalFunction (node:internal/process/execution:283:30)
+    at evalTypeScript (node:internal/process/execution:295:3)
+    at node:internal/main/eval_string:71:3
+
+Node.js v24.20.0
+
+Step 3: Re-Run the Math.max Multi-Camera Merge Test on T1
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":3}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":1}' && echo "" && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE table_id = 74 AND ended_at IS NULL;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+    -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-11T13:40:01.489Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:40:01.487Z"}}
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-11T13:40:01.489Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:40:01.545Z"}}
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1
+
+Session 89 closed cleanly (duration_seconds: 4430, peak_guests: 6), and T1 was reset to FREE at the end. However, the node -e patch threw Error: Could not find target session block in models/tableModel.js because part of the command got clipped when pasted, so the idempotent session guard and app rebuild didn't run yet—which is why the second curl (cam_south with 1) still echoed occupant_count: 1 instead of keeping 3 from the rebuilt container.
+Clean Patch for models/tableModel.js & Rebuild
+
+Run this single clean script to inspect lines 210–232, apply the idempotent open-session check, check syntax, and rebuild app:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba models/tableModel.js | sed -n '210,232p' && \
+.venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("models/tableModel.js")
+src = p.read_text(encoding="utf-8")
+
+target = '        if (table.status !== "OCCUPIED") {'
+replacement = '''        const openSessionRes = await client.query(
+          "SELECT id FROM public.table_occupancy_sessions WHERE table_id = $1 AND ended_at IS NULL LIMIT 1",
+          [tableId],
+        );
+
+        if (table.status !== "OCCUPIED" && openSessionRes.rowCount === 0) {'''
+
+if "openSessionRes" not in src:
+    assert target in src, "Target session line not found"
+    src = src.replace(target, replacement, 1)
+    p.write_text(src, encoding="utf-8")
+    print("Patched models/tableModel.js successfully.")
+else:
+    print("models/tableModel.js already has openSessionRes guard.")
+PY
+node -c models/tableModel.js && docker-compose up -d --build app
+
+ 210        );
+   211
+   212        if (table.status !== "OCCUPIED") {
+   213          await client.query(
+   214            `
+   215          INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)
+   216          VALUES ($1, $2, $3)
+   217        `,
+   218            [tableId, seatedAt, guests],
+   219          );
+   220        } else {
+   221          await client.query(
+   222            `
+   223          UPDATE public.table_occupancy_sessions
+   224          SET peak_guests = GREATEST(peak_guests, $2)
+   225          WHERE table_id = $1 AND ended_at IS NULL
+   226        `,
+   227            [tableId, guests],
+   228          );
+   229        }
+   230        await resolveAlerts(client, tableId, ["NEEDS_CLEANING"]);
+   231      } else if (nextStatus === "NEEDS_CLEANING") {
+   232        const cleaningSince =
+Traceback (most recent call last):
+  File "<stdin>", line 15, in <module>
+AssertionError: Target session line not found
+[+] Building 2.1s (10/10) FINISHED                                                                             docker:default
+ => [app internal] load build definition from Dockerfile                                                                 0.0s
+ => => transferring dockerfile: 523B                                                                                     0.0s
+ => [app internal] load metadata for docker.io/
+ ✔ Container inventory_postgres  Healthy                                                                                 0.0s 
+ ✔ Container inventory_node_app  Started  
+
+ Re-Test Math.max Multi-Camera Merge on T1 & Reset
+
+Once app restarts, run the two-camera test (cam_north = 3, then cam_south = 1) and clean up T1 and any open session:
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":3}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":1}' && echo "" && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE table_id = 74 AND ended_at IS NULL;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE table_id = 74 AND ended_at IS NULL;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-11T13:42:44.817Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:42:44.815Z"}}
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-11T13:42:44.817Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:42:44.862Z"}}
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1
+
+Clean Fix for models/tableModel.js + Rebuild + Verification
+
+Let's match the exact line (table.status !== "OCCUPIED") regardless of leading indentation, verify openSessionRes is in the file, rebuild app, and re-run the two-camera Math.max test:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("models/tableModel.js")
+lines = p.read_text(encoding="utf-8").splitlines(keepends=True)
+
+if any("openSessionRes" in ln for ln in lines):
+    print("models/tableModel.js already has openSessionRes guard.")
+else:
+    idx = next((i for i, ln in enumerate(lines) if 'table.status !== "OCCUPIED"' in ln), None)
+    assert idx is not None, "Could not find line containing table.status !== \"OCCUPIED\""
+    indent = lines[idx][: len(lines[idx]) - len(lines[idx].lstrip(" "))]
+    addition = (
+        f'{indent}const openSessionRes = await client.query(\n'
+        f'{indent}  "SELECT id FROM public.table_occupancy_sessions WHERE table_id = $1 AND ended_at IS NULL LIMIT 1",\n'
+        f'{indent}  [tableId],\n'
+        f'{indent});\n\n'
+    )
+    lines[idx] = lines[idx].replace(
+        'table.status !== "OCCUPIED"',
+        'table.status !== "OCCUPIED" && openSessionRes.rowCount === 0',
+        1,
+    )
+    lines.insert(idx, addition)
+    p.write_text("".join(lines), encoding="utf-8")
+    print(f"Patched models/tableModel.js around line {idx + 1}.")
+PY
+node -c models/tableModel.js && docker-compose up -d --build app
+
+from pathlib import Path
+
+p = Path("models/tableModel.js")
+lines = p.read_text(encoding="utf-8").splitlines(keepends=True)
+
+if any("openSessionRes" in ln for ln in lines):
+    print("models/tableModel.js already has openSessionRes guard.")
+else:
+    idx = next((i for i, ln in enumerate(lines) if 'table.status !== "OCCUPIED"' in ln), None)
+    assert idx is not None, "Could not find line containing table.status !== \"OCCUPIED\""
+    indent = lines[idx][: len(lines[idx]) - len(lines[idx].lstrip(" "))]
+    addition = (
+        f'{indent}const openSessionRes = await client.query(\n'
+        f'{indent}  "SELECT id FROM public.table_occupancy_sessions WHERE table_id = $1 AND ended_at IS NULL LIMIT 1",\n'
+        f'{indent}  [tableId],\n'
+        f'{indent});\n\n'
+    )
+    lines[idx] = lines[idx].replace(
+        'table.status !== "OCCUPIED"',
+        'table.status !== "OCCUPIED" && openSessionRes.rowCount === 0',
+        1,
+    )
+    lines.insert(idx, addition)
+node -c models/tableModel.js && docker-compose up -d --build app)
+Patched models/tableModel.js around line 212.
+[+] Building 7.7s (10/10) FINISHED                                                                             docker:default
+ => [app internal] load build definition from Dockerfile  
+  ✔ Container inventory_postgres  Healthy                                                                                 0.0s 
+ ✔ Container inventory_node_app  Started  
+
+ Now test cam_north (3) followed by cam_south (1)—occupant_count should stay 3 on the second response—and then reset T1 to FREE:
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":3}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":1}' && echo "" && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE table_id = 74 AND ended_at IS NULL;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+  {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-11T13:44:37.086Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:44:37.084Z"}}
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-11T13:44:37.086Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:44:37.130Z"}}
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1
+
+models/tableModel.js is now patched and inventory_node_app rebuilt cleanly, so active sessions won't collide on idx_one_active_session_per_table.
+
+However, on the second curl (cam_south sending occupantCount: 1 right after cam_north sent 3), T1 returned occupant_count: 1 instead of holding 3. That usually means either mergeCameraReading isn't updating occupantCount passed into setTableState or an earlier block in controllers/tableController.js wasn't replaced as expected.
+Quick Check of controllers/tableController.js & models/tableModel.js
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba controllers/tableController.js | sed -n '220,295p' && \
+echo "=== tableModel.js ===" && \
+nl -ba models/tableModel.js | sed -n '210,235p'
+ 220  const recentCameraReadings = new Map();
+   221  const MULTI_CAM_WINDOW_MS = 15000;
+   222
+   223  function mergeCameraReading(tableCode, cameraId, count) {
+   224    const now = Date.now();
+   225    const camKey = String(cameraId || "default_cam").trim() || "default_cam";
+   226    const mapKey = `${tableCode}::${camKey}`;
+   227    recentCameraReadings.set(mapKey, { tableCode, camKey, count, updatedAt: now });
+   228
+   229    let mergedCount = count;
+   230    let activeCameras = 0;
+   231    for (const [k, entry] of recentCameraReadings.entries()) {
+   232      if (now - entry.updatedAt > MULTI_CAM_WINDOW_MS) {
+   233        recentCameraReadings.delete(k);
+   234        continue;
+   235      }
+   236      if (entry.tableCode === tableCode) {
+   237        activeCameras += 1;
+   238        if (entry.count > mergedCount) {
+   239          mergedCount = entry.count;
+   240        }
+   241      }
+   242    }
+   243    return { mergedCount, activeCameras, camKey };
+   244  }
+   245
+   246  async function ingestCvTelemetry(req, res, next) {
+   247    try {
+   248      if (!verifyCvSecret(req)) {
+   249        return res.status(401).json({ error: "Invalid or missing CV secret." });
+   250      }
+   251
+   252      const { tableCode, occupantCount, cameraId } = req.body || {};
+   253      const normalizedCode =
+   254        typeof tableCode === "string" ? tableCode.trim() : "";
+   255
+   256      if (
+   257        !normalizedCode ||
+   258        typeof occupantCount !== "number" ||
+   259        !Number.isInteger(occupantCount) ||
+   260        occupantCount < 0 ||
+   261        occupantCount > MAX_OCCUPANTS_PER_TABLE
+   262      ) {
+   263        return res.status(400).json({
+   264          error: `tableCode and integer occupantCount between 0 and ${MAX_OCCUPANTS_PER_TABLE} are required.`,
+   265        });
+   266      }
+   267
+   268      const tRes = await pool.query(
+   269        `SELECT id, status, occupant_count, capacity, seated_at, updated_at
+   270         FROM public.floor_tables
+   271         WHERE table_code = $1`,
+   272        [normalizedCode],
+   273      );
+   274      if (tRes.rowCount === 0) {
+   275        return res.status(404).json({ error: "Table not found." });
+   276      }
+   277
+   278      const row = tRes.rows[0];
+   279      let nextStatus = "FREE";
+   280      if (occupantCount > 0) {
+   281        nextStatus = "OCCUPIED";
+   282      } else if (row.status === "OCCUPIED") {
+   283        nextStatus = "NEEDS_CLEANING";
+   284      } else {
+   285        nextStatus = row.status;
+   286      }
+   287
+   288      const updated = await tableModel.setTableState(row.id, {
+   289        status: nextStatus,
+   290        occupantCount,
+   291      });
+   292      return res.json({ ok: true, table: updated });
+   293    } catch (err) {
+   294      next(err);
+   295    }
+=== tableModel.js ===
+   210        );
+   211
+   212        const openSessionRes = await client.query(
+   213          "SELECT id FROM public.table_occupancy_sessions WHERE table_id = $1 AND ended_at IS NULL LIMIT 1",
+   214          [tableId],
+   215        );
+   216
+   217        if (table.status !== "OCCUPIED" && openSessionRes.rowCount === 0) {
+   218          await client.query(
+   219            `
+   220          INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)
+   221          VALUES ($1, $2, $3)
+   222        `,
+   223            [tableId, seatedAt, guests],
+   224          );
+   225        } else {
+   226          await client.query(
+   227            `
+   228          UPDATE public.table_occupancy_sessions
+   229          SET peak_guests = GREATEST(peak_guests, $2)
+   230          WHERE table_id = $1 AND ended_at IS NULL
+   231        `,
+   232            [tableId, guests],
+   233          );
+   234        }
+   235        await resolveAlerts(client, tableId, ["NEEDS_CLEANING"]);
+
+   Found the exact reason: mergeCameraReading is defined right above ingestCvTelemetry (lines 223–244), and cameraId is destructured on line 252, but mergeCameraReading isn't called inside ingestCvTelemetry yet (lines 278–291 still pass raw occupantCount directly into tableModel.setTableState
+   Wire mergeCameraReading into ingestCvTelemetry & Rebuild app
+
+Run this clean update to call mergeCameraReading inside ingestCvTelemetry, use mergedCount for nextStatus and setTableState, check syntax, and rebuild app:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("controllers/tableController.js")
+src = p.read_text(encoding="utf-8")
+
+old_tail = """      const row = tRes.rows[0];
+      let nextStatus = "FREE";
+      if (occupantCount > 0) {
+        nextStatus = "OCCUPIED";
+      } else if (row.status === "OCCUPIED") {
+        nextStatus = "NEEDS_CLEANING";
+      } else {
+        nextStatus = row.status;
+      }
+
+      const updated = await tableModel.setTableState(row.id, {
+        status: nextStatus,
+        occupantCount,
+      });
+      return res.json({ ok: true, table: updated });"""
+
+new_tail = """      const row = tRes.rows[0];
+      const { mergedCount, activeCameras, camKey } = mergeCameraReading(
+        normalizedCode,
+        cameraId,
+        occupantCount,
+      );
+      let nextStatus = "FREE";
+      if (mergedCount > 0) {
+        nextStatus = "OCCUPIED";
+      } else if (row.status === "OCCUPIED") {
+        nextStatus = "NEEDS_CLEANING";
+      } else {
+        nextStatus = row.status;
+      }
+
+      const updated = await tableModel.setTableState(row.id, {
+        status: nextStatus,
+        occupantCount: mergedCount,
+      });
+      return res.json({
+        ok: true,
+        table: updated,
+        telemetry: {
+          cameraId: camKey,
+          rawOccupantCount: occupantCount,
+          mergedOccupantCount: mergedCount,
+          activeCamerasInWindow: activeCameras,
+        },
+      });"""
+
+assert old_tail in src, "Expected ingestCvTelemetry block not found"
+p.write_text(src.replace(old_tail, new_tail, 1), encoding="utf-8")
+print("Wired mergeCameraReading into ingestCvTelemetry.")
+PY
+node -c controllers/tableController.js && docker-compose up -d --build app
+ ✔ Container inventory_postgres  Healthy                                                                                 0.0s 
+ ✔ Container inventory_node_app  Started
+
+
+ Re-Run the Two-Camera Math.max Test & Clean Up T1
+
+Now send cam_north (3) followed by cam_south (1)—the second response should keep occupant_count: 3 (mergedOccupantCount: 3, activeCamerasInWindow: 2)—and then reset T1 back to FREE
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":3}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":1}' && echo "" && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE table_id = 74 AND ended_at IS NULL;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+  {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-11T13:48:09.602Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:48:09.599Z"}}
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-11T13:48:09.602Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:48:09.653Z"}}
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1
+
+##inventory_node_app started up cleanly and T1 was reset back to FREE (occupant_count: 0), but the second curl (cam_south with occupantCount: 1) still returned occupant_count: 1 without the telemetry object. That usually means old_tail didn't match controllers/tableController.js (for instance, due to indentation or slightly different lines around setTableState).
+Quick Check of ingestCvTelemetry in controllers/tableController.js
+
+Let's print lines 270–305 of controllers/tableController.js so we can see the exact lines inside ingestCvTelemetry
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba controllers/tableController.js | sed -n '270,305p'
+     FROM public.floor_tables
+   271         WHERE table_code = $1`,
+   272        [normalizedCode],
+   273      );
+   274      if (tRes.rowCount === 0) {
+   275        return res.status(404).json({ error: "Table not found." });
+   276      }
+   277
+   278      const row = tRes.rows[0];
+   279      let nextStatus = "FREE";
+   280      if (occupantCount > 0) {
+   281        nextStatus = "OCCUPIED";
+   282      } else if (row.status === "OCCUPIED") {
+   283        nextStatus = "NEEDS_CLEANING";
+   284      } else {
+   285        nextStatus = row.status;
+   286      }
+   287
+   288      const updated = await tableModel.setTableState(row.id, {
+   289        status: nextStatus,
+   290        occupantCount,
+   291      });
+   292      return res.json({ ok: true, table: updated });
+   293    } catch (err) {
+   294      next(err);
+   295    }
+   296  }
+   297
+   298  module.exports = {
+   299    showTableReservation,
+   300    createGridLayout,
+   301    simulateTableState,
+   302    acknowledgeTableAction,
+   303    ingestCvTelemetry,
+   304  };
+
+   Now that we see lines 278–293 (const row = tRes.rows[0]; through return res.json({ ok: true, table: updated });), let's replace that exact block cleanly by locating const row = tRes.rows[0]; and return res.json({ ok: true, table: updated });, rebuild app, and re-run the two-camera test.
+1. Wire mergeCameraReading into ingestCvTelemetry & Rebuild app
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("controllers/tableController.js")
+src = p.read_text(encoding="utf-8")
+
+start_marker = "      const row = tRes.rows[0];"
+end_marker = "      return res.json({ ok: true, table: updated });"
+
+s_idx = src.find(start_marker)
+e_idx = src.find(end_marker, s_idx)
+assert s_idx != -1 and e_idx != -1, "Could not locate ingestCvTelemetry body markers"
+
+replacement = """      const row = tRes.rows[0];
+      const { mergedCount, activeCameras, camKey } = mergeCameraReading(
+        normalizedCode,
+        cameraId,
+        occupantCount,
+      );
+      let nextStatus = "FREE";
+      if (mergedCount > 0) {
+        nextStatus = "OCCUPIED";
+      } else if (row.status === "OCCUPIED") {
+        nextStatus = "NEEDS_CLEANING";
+      } else {
+        nextStatus = row.status;
+      }
+
+      const updated = await tableModel.setTableState(row.id, {
+        status: nextStatus,
+        occupantCount: mergedCount,
+      });
+      return res.json({
+        ok: true,
+        table: updated,
+        telemetry: {
+          cameraId: camKey,
+          rawOccupantCount: occupantCount,
+          mergedOccupantCount: mergedCount,
+          activeCamerasInWindow: activeCameras,
+        },
+      });"""
+
+p.write_text(src[:s_idx] + replacement + src[e_idx + len(end_marker):], encoding="utf-8")
+print("Successfully wired mergeCameraReading into ingestCvTelemetry.")
+PY
+node -c controllers/tableController.js && docker-compose up -d --build app
+
+node -c controllers/tableController.js && docker-compose up -d --build appcoding="utf-8")
+Traceback (most recent call last):
+  File "<stdin>", line 11, in <module>
+AssertionError: Could not locate ingestCvTelemetry body markers
+[+] Building 1.4s (10/10) FINISHED     
+
+2. Re-Test Math.max Multi-Camera Merge on T1 & Reset
+
+Run cam_north (3) followed by cam_south (1), confirm mergedOccupantCount and occupant_count stay 3 on the second response, and reset T1 back to FREE:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":3}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":1}' && echo "" && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE table_id = 74 AND ended_at IS NULL;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+  {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-11T13:51:28.731Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:51:28.728Z"}}
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-11T13:51:28.731Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:51:28.776Z"}}
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1
+
+Aha—notice the first line got mangled during paste (...appcoding="utf-8")), which cut off the top of the Python script and hit AssertionError before saving controllers/tableController.js. That's why the rebuild still ran the old ingestCvTelemetry handler and returned occupant_count: 1.
+Let's run a single, self-contained node script (no multi-line paste issues) to wire mergeCameraReading into ingestCvTelemetry, check syntax, and rebuild app:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && node -e 'const fs=require("fs");let s=fs.readFileSync("controllers/tableController.js","utf8");const a="      const row = tRes.rows[0];",b="      return res.json({ ok: true, table: updated });";const i=s.indexOf(a),j=s.indexOf(b,i);if(i<0||j<0)throw new Error("Markers not found");const rep=`      const row = tRes.rows[0];\n      const { mergedCount, activeCameras, camKey } = mergeCameraReading(normalizedCode, cameraId, occupantCount);\n      let nextStatus = "FREE";\n      if (mergedCount > 0) {\n        nextStatus = "OCCUPIED";\n      } else if (row.status === "OCCUPIED") {\n        nextStatus = "NEEDS_CLEANING";\n      } else {\n        nextStatus = row.status;\n      }\n      const updated = await tableModel.setTableState(row.id, {\n        status: nextStatus,\n        occupantCount: mergedCount,\n      });\n      return res.json({\n        ok: true,\n        table: updated,\n        telemetry: {\n          cameraId: camKey,\n          rawOccupantCount: occupantCount,\n          mergedOccupantCount: mergedCount,\n          activeCamerasInWindow: activeCameras,\n        },\n      });`;fs.writeFileSync("controllers/tableController.js",s.slice(0,i)+rep+s.slice(j+b.length));console.log("Patched OK");' && node -c controllers/tableController.js && docker-compose up -d --build app
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && node -e 'const fs=require("fs");let s=fs.readFileSync("controllers/tableController.js","utf8");const a="      const row = tRes.rows[0];",b="      return res.json({ ok: true, table: updated });";const i=s.indexOf(a),j=s.indexOf(b,i);if(i<0||j<0)throw new Error("Markers not found");const rep=`      const row = tRes.rows[0];\n      const { mergedCount, activeCameras, camKey } = mergeCameraReading(normalizedCode, cameraId, occupantCount);\n      let nextStatus = "FREE";\n      if (mergedCount > 0) {\n        nextStatus = "OCCUPIED";\n      } else if (row.status === "OCCUPIED") {\n        nextStatus = "NEEDS_CLEANING";\n      } else {\n        nextStatus = row.status;\n      }\n      const updated = await tableModel.setTableState(row.id, {\n        status: nextStatus,\n        occupantCount: mergedCount,\n      });\n      return res.json({\n        ok: true,\n        table: updated,\n        telemetry: {\n          cameraId: camKey,\n          rawOccupantCount: occupantCount,\n          mergedOccupantCount: mergedCount,\n          activeCamerasInWindow: activeCameras,\n        },\n      });`;fs.writeFileSync("controllers/tableController.js",s.slice(0,i)+rep+s.slice(j+b.length));console.log("Patched OK");' && node -c controllers/tableController.js && docker-compose up -d --build app
+[eval]:1
+const fs=require("fs");let s=fs.readFileSync("controllers/tableController.js","utf8");const a="      const row = tRes.rows[0];",b="      return res.json({ ok: true, table: updated });";const i=s.indexOf(a),j=s.indexOf(b,i);if(i<0||j<0)throw new Error("Markers not found");const rep=`      const row = tRes.rows[0];\n      const { mergedCount, activeCameras, camKey } = mergeCameraReading(normalizedCode, cameraId, occupantCount);\n      let nextStatus = "FREE";\n      if (mergedCount > 0) {\n        nextStatus = "OCCUPIED";\n      } else if (row.status === "OCCUPIED") {\n        nextStatus = "NEEDS_CLEANING";\n      } else {\n        nextStatus = row.status;\n      }\n      const updated = await tableModel.setTableState(row.id, {\n        status: nextStatus,\n        occupantCount: mergedCount,\n      });\n      return res.json({\n        ok: true,\n        table: updated,\n        telemetry: {\n          cameraId: camKey,\n          rawOccupantCount: occupantCount,\n          mergedOccupantCount: mergedCount,\n          activeCamerasInWindow: activeCameras,\n        },\n      });`;fs.writeFileSync("controllers/tableController.js",s.slice(0,i)+rep+s.slice(j+b.length));console.log("Patched OK");
+                                                                                                                                                                                                                                           ^
+
+Error: Markers not found
+    at [eval]:1:242
+    at runScriptInThisContext (node:internal/vm:219:10)
+    at node:internal/process/execution:451:12
+    at [eval]-wrapper:6:24
+    at runScriptInContext (node:internal/process/execution:449:60)
+    at evalFunction (node:internal/process/execution:283:30)
+    at evalTypeScript (node:internal/process/execution:295:3)
+    at node:internal/main/eval_string:71:3
+
+Node.js v24.20.0

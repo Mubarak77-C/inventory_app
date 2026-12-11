@@ -8192,6 +8192,8 @@ inventory_db=# CREATE UNIQUE INDEX idx_one_active_session_per_table
 ON public.table_occupancy_sessions (table_id)
 WHERE (ended_at IS NULL);
 ERROR:  relation "idx_one_active_session_per_table" already exists
+
+Check for duplicate unresolved alerts
 inventory_db=# 
 
 SELECT
@@ -8202,3 +8204,44 @@ FROM table_alerts
 WHERE is_resolved = FALSE
 GROUP BY table_id, alert_type
 HAVING COUNT(*) > 1;
+ table_id | alert_type | duplicate_count 
+----------+------------+-----------------
+(0 rows)
+
+Check existing indexes on table_alerts
+
+SELECT
+    indexname,
+    indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+AND tablename = 'table_alerts';
+      indexname        |                                                indexdef                                                
+-------------------------+--------------------------------------------------------------------------------------------------------
+ table_alerts_pkey       | CREATE UNIQUE INDEX table_alerts_pkey ON public.table_alerts USING btree (id)
+ idx_table_alerts_active | CREATE INDEX idx_table_alerts_active ON public.table_alerts USING btree (is_resolved, created_at DESC)
+(2 rows)
+:
+Add database-level duplicate protection
+CREATE UNIQUE INDEX idx_unique_unresolved_table_alert
+ON public.table_alerts (table_id, alert_type)
+WHERE (is_resolved = FALSE);
+CREATE INDEX
+
+Verify the index
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+AND tablename = 'table_alerts'
+AND indexname = 'idx_unique_unresolved_table_alert';
+    indexname             |                                                                  indexdef                                                                   
+-----------------------------------+---------------------------------------------------------------------------------------------------------------------------------------------
+ idx_unique_unresolved_table_alert | CREATE UNIQUE INDEX idx_unique_unresolved_table_alert ON public.table_alerts USING btree (table_id, alert_type) WHERE (is_resolved = false)
+(1 row)
+
+| Protection | Result |
+|---|---|
+| One active session per table | ✅ Confirmed |
+| No duplicate active sessions currently | ✅ Confirmed |
+| No duplicate unresolved alerts currently | ✅ Confirmed |
+| One unresolved alert per table per alert type | ✅ Installed and verified |

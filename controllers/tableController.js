@@ -276,8 +276,13 @@ async function ingestCvTelemetry(req, res, next) {
     }
 
     const row = tRes.rows[0];
+    const { mergedCount, activeCameras, camKey } = mergeCameraReading(
+      normalizedCode,
+      cameraId,
+      occupantCount,
+    );
     let nextStatus = "FREE";
-    if (occupantCount > 0) {
+    if (mergedCount > 0) {
       nextStatus = "OCCUPIED";
     } else if (row.status === "OCCUPIED") {
       nextStatus = "NEEDS_CLEANING";
@@ -287,9 +292,18 @@ async function ingestCvTelemetry(req, res, next) {
 
     const updated = await tableModel.setTableState(row.id, {
       status: nextStatus,
-      occupantCount,
+      occupantCount: mergedCount,
     });
-    return res.json({ ok: true, table: updated });
+    return res.json({
+      ok: true,
+      table: updated,
+      telemetry: {
+        cameraId: camKey,
+        rawOccupantCount: occupantCount,
+        mergedOccupantCount: mergedCount,
+        activeCamerasInWindow: activeCameras,
+      },
+    });
   } catch (err) {
     next(err);
   }

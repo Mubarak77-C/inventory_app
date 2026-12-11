@@ -10343,3 +10343,249 @@ Error: Markers not found
     at node:internal/main/eval_string:71:3
 
 Node.js v24.20.0
+
+##
+Aha—let's check the exact lines inside ingestCvTelemetry around tRes.rows[0] and res.json so we don't guess spacing or markers:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && grep -n -C 15 "setTableState" controllers/tableController.js
+  });
+90-    res.redirect(
+91-      "/tableReservation?msg=" + encodeURIComponent("Floor grid updated."),
+92-    );
+93-  } catch (err) {
+94-    next(err);
+95-  }
+96-}
+97-
+98-async function simulateTableState(req, res, next) {
+99-  try {
+100-    const tableId = Number(req.params.id);
+101-    const { status, occupantCount } = req.body;
+102-    let updated;
+103-    try {
+104:      updated = await tableModel.setTableState(tableId, {
+105-        status,
+106-        occupantCount,
+107-      });
+108-    } catch (e) {
+109-      if (e.statusCode === 400)
+110-        return res.redirect(
+111-          "/tableReservation?msg=" + encodeURIComponent(e.message),
+112-        );
+113-      throw e;
+114-    }
+115-    if (!updated) {
+116-      return res
+117-        .status(404)
+118-        .redirect(
+119-          "/tableReservation?msg=" + encodeURIComponent("Table not found."),
+--
+273-    );
+274-    if (tRes.rowCount === 0) {
+275-      return res.status(404).json({ error: "Table not found." });
+276-    }
+277-
+278-    const row = tRes.rows[0];
+279-    let nextStatus = "FREE";
+280-    if (occupantCount > 0) {
+281-      nextStatus = "OCCUPIED";
+282-    } else if (row.status === "OCCUPIED") {
+283-      nextStatus = "NEEDS_CLEANING";
+284-    } else {
+285-      nextStatus = row.status;
+286-    }
+287-
+288:    const updated = await tableModel.setTableState(row.id, {
+289-      status: nextStatus,
+290-      occupantCount,
+291-    });
+292-    return res.json({ ok: true, table: updated });
+293-  } catch (err) {
+294-    next(err);
+295-  }
+296-}
+297-
+298-module.exports = {
+299-  showTableReservation,
+300-  createGridLayout,
+301-  simulateTableState,
+302-  acknowledgeTableAction,
+303-  ingestCvTelemetry,
+Aha—lines 278–292 only have 4 spaces of leading indent (    const row = tRes.rows[0];), whereas the earlier search had 6 spaces! That explains why the earlier string replacement missed.
+1. Wire mergeCameraReading into ingestCvTelemetry & Rebuild app
+
+Let's replace lines 278–292 with exact 4-space indentation, check syntax, and rebuild inventory_node_app:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && .venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("controllers/tableController.js")
+src = p.read_text(encoding="utf-8")
+
+old_block = """    const row = tRes.rows[0];
+    let nextStatus = "FREE";
+    if (occupantCount > 0) {
+      nextStatus = "OCCUPIED";
+    } else if (row.status === "OCCUPIED") {
+      nextStatus = "NEEDS_CLEANING";
+    } else {
+      nextStatus = row.status;
+    }
+
+    const updated = await tableModel.setTableState(row.id, {
+      status: nextStatus,
+      occupantCount,
+    });
+    return res.json({ ok: true, table: updated });"""
+
+new_block = """    const row = tRes.rows[0];
+    const { mergedCount, activeCameras, camKey } = mergeCameraReading(
+      normalizedCode,
+      cameraId,
+      occupantCount,
+    );
+    let nextStatus = "FREE";
+    if (mergedCount > 0) {
+      nextStatus = "OCCUPIED";
+    } else if (row.status === "OCCUPIED") {
+      nextStatus = "NEEDS_CLEANING";
+    } else {
+      nextStatus = row.status;
+    }
+
+    const updated = await tableModel.setTableState(row.id, {
+      status: nextStatus,
+      occupantCount: mergedCount,
+    });
+    return res.json({
+      ok: true,
+      table: updated,
+      telemetry: {
+        cameraId: camKey,
+        rawOccupantCount: occupantCount,
+        mergedOccupantCount: mergedCount,
+        activeCamerasInWindow: activeCameras,
+      },
+    });"""
+
+assert old_block in src, "Expected 4-space block not found"
+p.write_text(src.replace(old_block, new_block, 1), encoding="utf-8")
+print("Wired mergeCameraReading into ingestCvTelemetry.")
+PY
+node -c controllers/tableController.js && docker-compose up -d --build app
+from pathlib import Path
+
+p = Path("controllers/tableController.js")
+src = p.read_text(encoding="utf-8")
+
+old_block = """    const row = tRes.rows[0];
+    let nextStatus = "FREE";
+    if (occupantCount > 0) {
+      nextStatus = "OCCUPIED";
+    } else if (row.status === "OCCUPIED") {
+      nextStatus = "NEEDS_CLEANING";
+    } else {
+      nextStatus = row.status;
+    }
+
+    const updated = await tableModel.setTableState(row.id, {
+      status: nextStatus,
+      occupantCount,
+    });
+    return res.json({ ok: true, table: updated });"""
+
+new_block = """    const row = tRes.rows[0];
+    const { mergedCount, activeCameras, camKey } = mergeCameraReading(
+      normalizedCode,
+node -c controllers/tableController.js && docker-compose up -d --build app
+Wired mergeCameraReading into ingestCvTelemetry.
+[+] Building 8.3s (10/10) FINISHED                                                                             docker:default
+ => [app internal] load build definition from Dockerfile                                                                 0.0s
+ => => transferring dockerfile: 523B                                                                                     0.0s
+ => [app internal] load metadata for docker.io/library/node:18-alpine                                                    1.2s
+ => [app internal] load .dockerignore                                                                                    0.0s
+ => => transferring context: 237B                                                                                        0.0s
+ => [app 1/5] FROM docker.io/library/node:18-alpine@sha256:8d6421d663b4c28fd3ebc498332f249011d118945588d0a35cb9bc4b8ca0  0.1s
+ => => resolve docker.io/library/node:18-alpine@sha256:8d6421d663b4c28fd3ebc498332f249011d118945588d0a35cb9bc4b8ca09d9e  0.1s
+ => [app internal] load build context                                                                                    0.1s
+ => => transferring context: 24.69kB                                                                                     0.1s
+ => CACHED [app 2/5] WORKDIR /app                                                                                        0.0s
+ => CACHED [app 3/5] COPY package*.json ./                                                                               0.0s
+ => CACHED [app 4/5] RUN npm install                                                                                     0.0s
+ => [app 5/5] COPY . .                                                                                                   0.4s
+ => [app] exporting to image                                                                                             6.4s
+ => => exporting layers                                                                                                  5.3s
+ => => exporting manifest sha256:9fd7308feee318ba2cc53195e2faf411d91986e7425293db8b14af3e687b9472                        0.0s
+ => => exporting config sha256:4db1e424fc1e10f293564cc45e88de0075573e1d415d4544756d218692a0a3f4                          0.0s
+ => => exporting attestation manifest sha256:19c2216a6489b8d6c11c89fad7113c96a5d0e4926a5ac9a0c0ea4575de67409e            0.0s
+ => => exporting manifest list sha256:e8630cd0b732e5bb74eb9c39bd53f11e631fa964d3dedd6db6d6b9b543171a32                   0.0s
+ => => naming to docker.io/library/inventory-app-app:latest                                                              0.0s
+ => => unpacking to docker.io/library/inventory-app-app:latest                                                           0.9s
+[+] Running 2/2
+ ✔ Container inventory_postgres  Healthy                                                                                 0.0s 
+ ✔ Container inventory_node_app  Started   
+
+ 2. Re-Test Math.max Multi-Camera Merge on T1 & Reset
+
+Now send cam_north (3) followed by cam_south (1), confirm mergedOccupantCount and occupant_count stay 3 on the second response, and reset T1 back to FREE:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && set -a && source .env && set +a && curl -s -X POST http://localhost:3000/api/cv/table-telemetry -H "Content-Type: application/json" -H "X-CV-Secret: $CV_API_SECRET" -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":3}' && echo "" && curl -s -X POST http://localhost:3000/api/cv/table-telemetry -H "Content-Type: application/json" -H "X-CV-Secret: $CV_API_SECRET" -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":1}' && echo "" && docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE table_id = 74 AND ended_at IS NULL;" -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-11T13:55:53.757Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:55:53.754Z"},"telemetry":{"cameraId":"cam_north","rawOccupantCount":3,"mergedOccupantCount":3,"activeCamerasInWindow":1}}
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":3,"seated_at":"2026-12-11T13:55:53.757Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:55:53.806Z"},"telemetry":{"cameraId":"cam_south","rawOccupantCount":1,"mergedOccupantCount":3,"activeCamerasInWindow":2}}
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1
+
+Boom—that worked completely:
+
+    cam_north (occupantCount: 3): Set T1 (id: 74) to OCCUPIED with occupant_count: 3 and "telemetry":{"cameraId":"cam_north","rawOccupantCount":3,"mergedOccupantCount":3,"activeCamerasInWindow":1}.
+
+    cam_south (occupantCount: 1): Returned "rawOccupantCount":1,"mergedOccupantCount":3,"activeCamerasInWindow":2, keeping occupant_count: 3 and seated_at (13:55:53.757Z) intact without double-counting or dropping to 1.
+
+    Cleanup: Open session closed and T1 reset to FREE (occupant_count: 0).
+
+Next curl Scenario: Departure (occupantCount: 0 → NEEDS_CLEANING) & Alert Lifecycle
+
+Let's verify that when guests leave (occupantCount: 0 on an OCCUPIED table), T1 transitions to NEEDS_CLEANING (occupant_count: 0, needs_cleaning_since populated) and opens a NEEDS_CLEANING alert in table_alerts—then clean everything back to FREE with alerts resolved:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && set -a && source .env && set +a && curl -s -X POST http://localhost:3000/api/cv/table-telemetry -H "Content-Type: application/json" -H "X-CV-Secret: $CV_API_SECRET" -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":2}' && echo "" && curl -s -X POST http://localhost:3000/api/cv/table-telemetry -H "Content-Type: application/json" -H "X-CV-Secret: $CV_API_SECRET" -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":0}' && echo "" && docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_code, status, occupant_count, needs_cleaning_since FROM public.floor_tables WHERE id = 74;" -c "SELECT id, table_id, alert_type, is_resolved, created_at FROM public.table_alerts WHERE table_id = 74 ORDER BY id DESC LIMIT 3;"'
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && set -a && source .env && set +a && curl -s -X POST http://localhost:3000/api/cv/table-telemetry -H "Content-Type: application/json" -H "X-CV-Secret: $CV_API_SECRET" -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":2}' && echo "" && curl -s -X POST http://localhost:3000/api/cv/table-telemetry -H "Content-Type: application/json" -H "X-CV-Secret: $CV_API_SECRET" -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":0}' && echo "" && docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_code, status, occupant_count, needs_cleaning_since FROM public.floor_tables WHERE id = 74;" -c "SELECT id, table_id, alert_type, is_resolved, created_at FROM public.table_alerts WHERE table_id = 74 ORDER BY id DESC LIMIT 3;"'
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-11T13:56:44.249Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:56:44.245Z"},"telemetry":{"cameraId":"cam_north","rawOccupantCount":2,"mergedOccupantCount":2,"activeCamerasInWindow":1}}
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"NEEDS_CLEANING","occupant_count":0,"seated_at":"2026-12-11T13:56:44.249Z","waiter_acknowledged_at":null,"needs_cleaning_since":"2026-12-11T13:56:44.293Z","camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T13:56:44.292Z"},"telemetry":{"cameraId":"cam_north","rawOccupantCount":0,"mergedOccupantCount":0,"activeCamerasInWindow":1}}
+ id | table_code |     status     | occupant_count |    needs_cleaning_since    
+----+------------+----------------+----------------+----------------------------
+ 74 | T1         | NEEDS_CLEANING |              0 | 2026-12-11 13:56:44.293+00
+(1 row)
+
+ id | table_id |   alert_type   | is_resolved |          created_at           
+----+----------+----------------+-------------+-------------------------------
+ 87 |       74 | NEEDS_CLEANING | f           | 2026-12-11 13:56:44.292264+00
+ 86 |       74 | NEEDS_CLEANING | t           | 2026-12-11 12:18:58.016223+00
+ 78 |       74 | NEEDS_CLEANING | t           | 2026-12-09 17:27:31.214332+00
+(3 rows)
+
+And right after inspecting that output, run this reset so T1 is back to FREE and any test NEEDS_CLEANING alert is resolved:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE table_id = 74 AND ended_at IS NULL;" -c "UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = NOW() WHERE table_id = 74 AND is_resolved = FALSE;" -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "UPDATE public.table_occupancy_sessions SET ended_at = NOW(), duration_seconds = GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int) WHERE table_id = 74 AND ended_at IS NULL;" -c "UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = NOW() WHERE table_id = 74 AND is_resolved = FALSE;" -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+UPDATE 0
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1        
+That departure and alert test passed cleanly:
+
+    Seating (occupantCount: 2): Set T1 (id: 74) to OCCUPIED with occupant_count: 2 and seated_at: "2026-12-11T13:56:44.249Z".
+
+    Departure (occupantCount: 0): Transitioned T1 to NEEDS_CLEANING (occupant_count: 0, needs_cleaning_since: "2026-12-11T13:56:44.293Z"), closed the active session cleanly, and inserted unresolved alert 87 (alert_type: NEEDS_CLEANING, is_resolved: f).
+
+    Cleanup: Resolved alert 87 and reset T1 back to FREE (occupant_count: 0).
+    ###################################
+
+    

@@ -12087,3 +12087,152 @@ We should verify:
 - alert creation and resolution;
 - dashboard display.
 I can help you prepare those CURL tests using your existing route and authentication setup, without changing the vision pipeline.
+
+##
+test the actual camera telemetry API using the existing endpoint, without changing your YOLO pipeline or application code.
+Step 1 — Inspect the existing endpoint
+Open your Ubuntu terminal and run these commands:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app
+
+grep -n -A55 -B8 "ingestCvTelemetry" controllers/tableController.js
+
+grep -n -A25 -B8 "verifyCvSecret" controllers/tableController.js
+
+cat routes/tableRouter.js
+Send me the complete output.
+
+Before sharing it, check that no actual secret, password, token or API key is displayed. Replace any such value with [REDACTED].
+What we'll test next
+Using the real endpoint, we'll send:
+Test	Guests detected	Expected result
+1	6	OCCUPIED; no capacity alert
+2	7	OCCUPIED; capacity alert created
+3	6	OCCUPIED; capacity alert resolved
+We'll then verify the database and dashboard.
+
+Important: Your previous model-level test already passed. This next test checks the additional controller and HTTP API layers. It still won't prove YOLO's detection accuracy—that requires a separate camera test.
+Step 2 — Check camera-reading merge logic
+Before sending requests, run:
+sed -n '190,245p' controllers/tableController.js
+Please share that output too. I want to check how readings from multiple cameras are combined so our test doesn't accidentally produce an incorrect guest count.
+Step 3 — Prepare the test
+We'll use the same test camera ID for all three requests:
+test-camera-capacity
+We'll send the readings in order: 6 → 7 → 6.
+
+Don't run the requests yet. Once I check the merge function, I'll give you the exact commands, including a safe way to enter your CV secret without displaying it in the terminal output.
+
+Good. The merge function is clear. It has an important behaviour we need to account for:
+- It stores each camera's latest reading for a table.
+- It considers readings active for 15 seconds.
+- If multiple cameras report the same table, it uses the highest occupant count, not the sum.
+For our test, we'll use one consistent camera ID. That means our 6 → 7 → 6 readings should update the same camera entry.
+Step 3 — Check T1 before testing
+First, temporarily stop your YOLO/CV worker if it is running. Otherwise, another camera could send a reading during the 15-second merge window and affect our test.
+
+Then run:
+docker exec -it inventory_postgres psql -U postgres -d inventory_db
+At the PostgreSQL prompt, run:
+SELECT id, table_code, status, occupant_count, capacity
+FROM floor_tables
+WHERE table_code = 'T1';
+
+SELECT id, table_id, started_at, ended_at
+FROM table_occupancy_sessions
+WHERE table_id = (SELECT id FROM floor_tables WHERE table_code = 'T1')
+AND ended_at IS NULL;
+
+SELECT id, alert_type, is_resolved
+FROM table_alerts
+WHERE table_id = (SELECT id FROM floor_tables WHERE table_code = 'T1')
+AND is_resolved = false;
+Exit PostgreSQL:
+\q
+Expected starting state: T1 is FREE, occupant count is 0, no active session, and no unresolved alerts.
+
+Send me the results first. If T1 is clean, I'll give you the exact three curl requests with secure secret entry and response checks. We should avoid testing against a table that already has real operational data.
+
+inventory_db=# SELECT id, table_code, status, occupant_count, capacity
+FROM floor_tables
+WHERE table_code = 'T1';
+
+SELECT id, table_id, started_at, ended_at
+FROM table_occupancy_sessions
+WHERE table_id = (SELECT id FROM floor_tables WHERE table_code = 'T1')
+AND ended_at IS NULL;
+
+SELECT id, alert_type, is_resolved
+FROM table_alerts
+WHERE table_id = (SELECT id FROM floor_tables WHERE table_code = 'T1')
+AND is_resolved = false;
+ id | table_code | status | occupant_count | capacity 
+----+------------+--------+----------------+----------
+ 74 | T1         | FREE   |              0 |        4
+(1 row)
+
+ id | table_id | started_at | ended_at 
+----+----------+------------+----------
+(0 rows)
+
+ id | alert_type | is_resolved 
+----+------------+-------------
+(0 rows)
+
+Excellent. **T1 is clean and safe to use for this test.**
+
+| Check | Result |
+|---|---|
+| Table | T1 (ID 74) |
+| Current status | FREE |
+| Current occupants | 0 |
+| Configured capacity | 4 |
+| Active occupancy sessions | 0 |
+| Unresolved alerts | 0 |
+
+We'll now test the real HTTP endpoint. Keep the YOLO worker stopped during the test so it doesn't interfere with the readings.
+
+### Step 4 — Send the three telemetry readings
+
+Open a **new Ubuntu terminal** (not the PostgreSQL prompt) and run:
+
+```bash
+read -rsp "Enter CV_API_SECRET: " CV_SECRET
+echo
+
+for count in 6 7 6; do
+  echo "Sending occupantCount=$count"
+
+  curl -sS -X POST "http://localhost:3000/api/cv/table-telemetry" \
+    -H "Content-Type: application/json" \
+    -H "x-cv-secret: $CV_SECRET" \
+    -d "{\"tableCode\":\"T1\",\"occupantCount\":$count,\"cameraId\":\"test-camera-capacity\"}" \
+    -w "\nHTTP Status: %{http_code}\n"
+
+  sleep 2
+done
+
+unset CV_SECRET
+```
+
+The secret is entered without being displayed. **Do not paste the secret into this chat.**
+
+Expected behaviour:
+
+| Reading | Expected table status | Capacity alert |
+|---:|---|---|
+| 6 | OCCUPIED | No alert |
+| 7 | OCCUPIED | Created |
+| 6 | OCCUPIED | Resolved |
+
+After running it, share the three HTTP responses. If you receive `401`, `404`, or another error, stop there rather than changing anything.
+
+Then we'll verify the final database state and safely restore T1 to FREE.
+Sending occupantCount=6
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":6,"seated_at":"2026-12-11T17:53:18.389Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T17:53:18.385Z"},"telemetry":{"cameraId":"test-camera-capacity","rawOccupantCount":6,"mergedOccupantCount":6,"activeCamerasInWindow":1}}
+HTTP Status: 200
+Sending occupantCount=7
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":7,"seated_at":"2026-12-11T17:53:18.389Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T17:53:20.487Z"},"telemetry":{"cameraId":"test-camera-capacity","rawOccupantCount":7,"mergedOccupantCount":7,"activeCamerasInWindow":1}}
+HTTP Status: 200
+Sending occupantCount=6
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":6,"seated_at":"2026-12-11T17:53:18.389Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T17:53:22.532Z"},"telemetry":{"cameraId":"test-camera-capacity","rawOccupantCount":6,"mergedOccupantCount":6,"activeCamerasInWindow":1}}
+HTTP Status: 200

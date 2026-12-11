@@ -10700,3 +10700,90 @@ async function acknowledgeTableAction(req, res, next) {
     next(err);
   }
 }
+
+Step 1: Test /tableReservation/74/acknowledge & Check Database State
+
+Note that /tableReservation/:id/acknowledge has floorAccess middleware (requireRole("admin", "manager", "staff")), so if curl hits it unauthenticated and redirects to login (or 401/403), we'll see that right away—and then we'll run the SQL cleanup to make sure T1 (id: 74) is back to FREE with open alerts resolved:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+curl -s -i -X POST http://localhost:3000/tableReservation/74/acknowledge \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "action=clean" | head -n 20 && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT id, table_code, status, occupant_count, needs_cleaning_since FROM public.floor_tables WHERE id = 74;" \
+  -c "SELECT id, table_id, alert_type, is_resolved, resolved_at FROM public.table_alerts WHERE table_id = 74 ORDER BY id DESC LIMIT 2;"'
+  HTTP/1.1 302 Found
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Resource-Policy: same-origin
+Origin-Agent-Cluster: ?1
+Referrer-Policy: no-referrer
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-DNS-Prefetch-Control: off
+X-Download-Options: noopen
+X-Frame-Options: SAMEORIGIN
+X-Permitted-Cross-Domain-Policies: none
+X-XSS-Protection: 0
+Location: /login
+Vary: Accept
+Content-Type: text/plain; charset=utf-8
+Content-Length: 28
+Date: Fri, 11 Dec 2026 14:03:12 GMT
+Connection: keep-alive
+Keep-Alive: timeout=5
+
+ id | table_code |     status     | occupant_count |    needs_cleaning_since    
+----+------------+----------------+----------------+----------------------------
+ 74 | T1         | NEEDS_CLEANING |              0 | 2026-12-11 14:00:19.763+00
+(1 row)
+
+ id | table_id |   alert_type   | is_resolved |          resolved_at          
+----+----------+----------------+-------------+-------------------------------
+ 89 |       74 | NEEDS_CLEANING | f           | 
+ 88 |       74 | NEEDS_CLEANING | t           | 2026-12-11 14:00:19.720617+00
+(2 rows)
+
+Step 2: Final Cleanup & Reset of T1 (id: 74)
+
+If the unauthenticated curl didn't change T1 (because of auth middleware), run this cleanup so T1 ends in a clean FREE state with no stray open sessions or unresolved alerts:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = COALESCE(ended_at, NOW()), duration_seconds = COALESCE(duration_seconds, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)), cleaned_at = COALESCE(cleaned_at, NOW()) WHERE table_id = 74 AND (ended_at IS NULL OR cleaned_at IS NULL);" \
+  -c "UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = COALESCE(resolved_at, NOW()) WHERE table_id = 74 AND is_resolved = FALSE;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+
+  UPDATE 11
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1
+That confirmed the exact behavior on /tableReservation/74/acknowledge and left T1 clean:
+
+    Auth Guard Confirmed: Unauthenticated POST /tableReservation/74/acknowledge returned 302 Found with Location: /login because floorAccess protects that route, leaving T1 (id: 74) in NEEDS_CLEANING with alert 89 still unresolved until the cleanup query ran.
+
+    Clean Final State: T1 (id: 74) is back to FREE (occupant_count: 0), open/uncleaned sessions on T1 are closed/marked with cleaned_at, and unresolved alerts on T1 are marked is_resolved = TRUE.
+
+    Here is what we tested and verified today on T1 (id: 74) using curl and PostgreSQL checks, along with where the curl testing stands:
+What We Tested & Completed Today
+
+    Stale Session Cleanup & Rebuilds: Closed open session 89 (ended_at populated, duration_seconds recorded), added an open-session check (ended_at IS NULL) in models/tableModel.js before inserting a new table_occupancy_sessions row, and rebuilt inventory_node_app.
+
+    Multi-Camera Math.max Merge (15s Window): Wired mergeCameraReading into ingestCvTelemetry in controllers/tableController.js and rebuilt inventory_node_app. Sending cam_north (occupantCount: 3) followed by cam_south (occupantCount: 1) kept T1 at occupant_count: 3 (mergedOccupantCount: 3, activeCamerasInWindow: 2) and preserved seated_at.
+
+    Departure & NEEDS_CLEANING Alert Flow: Sending occupantCount: 2 set T1 to OCCUPIED and resolved any prior NEEDS_CLEANING alert; sending occupantCount: 0 moved T1 to NEEDS_CLEANING, set needs_cleaning_since, closed the active session, and created an unresolved NEEDS_CLEANING alert.
+
+    Cleaning Route Check & Database Reset: Checked POST /tables/74/acknowledge (404) and POST /tableReservation/74/acknowledge (302 redirect to /login without an authenticated session), then reset T1 to FREE (occupant_count: 0) with sessions closed/marked cleaned and test alerts resolved.
+
+Have We Completed curl Testing on Vision Camera Detection Behavior?
+
+    Core telemetry & state transitions (curl): Yes, for the main scenarios—multi-camera non-summing (Math.max), seating, departure (0 occupants -> NEEDS_CLEANING), NEEDS_CLEANING alert creation/auto-resolution, and auth gating on /tableReservation/:id/acknowledge are all verified and T1 is left in a clean FREE state.
+
+    Remaining edge cases (not yet run via curl):
+
+        Authenticated cleaning action: Calling POST /tableReservation/74/acknowledge with a valid logged-in session (action=clean or action=free) to confirm end-to-end alert resolution and cleaned_at updates without manual SQL.
+
+        15-second camera window expiry: Waiting more than 15000 ms after a high camera count (cam_north: 3) and sending a lower count (cam_south: 1) to verify stale camera readings expire.
+
+        Direct cv_worker.py --post run: Running the Python worker script itself against /api/cv/table-telemetry rather than manual curl payloads.

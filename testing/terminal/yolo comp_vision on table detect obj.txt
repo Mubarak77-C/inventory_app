@@ -8555,3 +8555,34 @@ grep -n -A45 -B5 "async function ensureActiveAlert" models/tableModel.js
 151-    const rawGuests = Math.max(1, Number(occupantCount) || 1);
 152-    const maxAllowed = Number(table.capacity || 4) + 2;
 153-    if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
+
+
+    oops free -tier chatgpt limit overed soon 
+    ##back to free -tier gemini 
+    Fixing the Operational & Edge-Case Bugs You Discovered
+    A. Guests Exceeding Table Capacity (e.g., 8 Guests at a 4-Seat Table) 
+    B. Accidental "Build Grid" Wiping Active Tables & Alerts During Rush Hour
+    C. Alert Reliability & Stale/Runaway Sessions
+
+    3. Multi-Camera Merging, Edge Cases & Real-World Scenarios
+    Tag every telemetry payload by camera & zone
+    Map zones to canonical table_codes on the server (or config):
+    Deduplicate overlapping views & merge into one single truth
+
+   ## Handling Your Specific Real-World Edge Cases
+Self-service / buffet / fetching food & returning:
+Mall food court ("sit anywhere" / unfixed tables): 
+Partial occlusion / camera mounted above table / blind spots behind walls or pillars:
+Long-distance / edge-of-frame blur & fast motion:
+Camera glitch, black screen, or power cut:
+Group shifting from Table A to Table B:
+Next Step to Keep Everything Clean
+
+Since you haven't edited your existing application files yet and want to keep changes surgical and safe, which part would you like to tackle first?
+
+    Preventing accidental grid resets (UI lock/confirmation + transactional session/alert cleanup in tableController.js / tableModel.js),
+
+    Refining seat capacity & empty-debounce / buffet-return grace logic in tableModel.js and cv_worker.py, or
+
+    Designing multi-camera zone merging & camera health/glitch handling?
+    

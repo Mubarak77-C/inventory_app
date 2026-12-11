@@ -9572,3 +9572,68 @@ docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_
 (1 row)
 
 UPDATE 1
+
+$###
+curl Scenario: Math.max Multi-Camera Merging & Auth/Not-Found Checks
+Test Math.max merging across two cameras on T1 (cam_north reports 3, then cam_south reports 1 within 15s—T1 should stay at 3, not drop to 1 or sum to 4):
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":3}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":1}' && echo ""
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>error: duplicate key value violates unique constraint &quot;idx_one_active_session_per_table&quot;<br> &nbsp; &nbsp;at /app/node_modules/pg/lib/client.js:694:17<br> &nbsp; &nbsp;at process.processTicksAndRejections (node:internal/process/task_queues:95:5)<br> &nbsp; &nbsp;at async Object.setTableState (/app/models/tableModel.js:213:9)<br> &nbsp; &nbsp;at async ingestCvTelemetry (/app/controllers/tableController.js:288:21)</pre>
+</body>
+</html>
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>error: duplicate key value violates unique constraint &quot;idx_one_active_session_per_table&quot;<br> &nbsp; &nbsp;at /app/node_modules/pg/lib/client.js:694:17<br> &nbsp; &nbsp;at process.processTicksAndRejections (node:internal/process/task_queues:95:5)<br> &nbsp; &nbsp;at async Object.setTableState (/app/models/tableModel.js:213:9)<br> &nbsp; &nbsp;at async ingestCvTelemetry (/app/controllers/tableController.js:288:21)</pre>
+</body>
+</html>
+
+
+Test invalid X-CV-Secret (401) and nonexistent table code (404):
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -w "\nHTTP_STATUS:%{http_code}\n" -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: wrong-secret" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":2}' && \
+curl -s -w "\nHTTP_STATUS:%{http_code}\n" -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"NONEXISTENT_99","cameraId":"cam_north","occupantCount":2}'
+
+{"error":"Invalid or missing CV secret."}
+HTTP_STATUS:401
+{"error":"Table not found."}
+HTTP_STATUS:404
+
+Reset T1 back to FREE (occupant_count = 0) after checking:
+  
+  cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+   id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1

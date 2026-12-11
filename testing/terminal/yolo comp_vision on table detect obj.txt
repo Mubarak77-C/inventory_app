@@ -8165,3 +8165,40 @@ ON table_occupancy_sessions (table_id)
 WHERE ended_at IS NULL;
 EOF
 CREATE INDEX
+
+docker exec -i inventory_postgres psql -U postgres -d inventory_db <<'EOF'
+\pset pager off
+
+SELECT
+    indexname,
+    indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+AND tablename = 'table_occupancy_sessions'
+AND indexname = 'idx_one_active_session_per_table';
+EOF
+Pager usage is off.
+            indexname             |                                                                indexdef                                                                 
+----------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------
+ idx_one_active_session_per_table | CREATE UNIQUE INDEX idx_one_active_session_per_table ON public.table_occupancy_sessions USING btree (table_id) WHERE (ended_at IS NULL)
+(1 row)
+
+##for postgresql open database in bash terminal 
+docker exec -it inventory_postgres psql -U postgres -d inventory_db
+psql (15.20 (Debian 15.20-1.pgdg12+1))
+Type "help" for help.
+
+inventory_db=# CREATE UNIQUE INDEX idx_one_active_session_per_table
+ON public.table_occupancy_sessions (table_id)
+WHERE (ended_at IS NULL);
+ERROR:  relation "idx_one_active_session_per_table" already exists
+inventory_db=# 
+
+SELECT
+    table_id,
+    alert_type,
+    COUNT(*) AS duplicate_count
+FROM table_alerts
+WHERE is_resolved = FALSE
+GROUP BY table_id, alert_type
+HAVING COUNT(*) > 1;

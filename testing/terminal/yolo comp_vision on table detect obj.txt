@@ -8585,4 +8585,20 @@ Since you haven't edited your existing application files yet and want to keep ch
     Refining seat capacity & empty-debounce / buffet-return grace logic in tableModel.js and cv_worker.py, or
 
     Designing multi-camera zone merging & camera health/glitch handling?
-    
+
+Step 1A: Verify Current State & Harden generateGridLayout in models/tableModel.js
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+grep -n -C 15 "generateGridLayout" models/tableModel.js
+
+}
+' && node -c models/tableModel.js
+Target line not found (may already be updated).
+Step 1B: Collapse & Protect the Grid Builder in views/tableReservation.ejs
+
+Updated views/tableReservation.ejs cleanly.
+
+Step 1C: Rebuild app & Verify Step 1 End-to-End
+
+Restart the Node container and verify that:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker-compose up -d --build app

@@ -23,7 +23,7 @@ button.secondary { background: #334155; border-color: #475569; }
 button.warn { background: #d97706; border-color: #d97706; color: #111827; }
 .alerts { border-left: 4px solid #ef4444; background: #2a1418; }
 .alert-item { padding: 8px 0; border-bottom: 1px solid #451a1f; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
-.grid-board { display: grid; grid-template-columns: repeat(<%= layout.cols %>, minmax(220px, 1fr)); gap: 14px; }
+.grid-board { display: grid; grid-template-columns: repeat(<%= Math.max(1, Math.min(layout.cols, tables.length || layout.cols)) %>, minmax(220px, 1fr))); gap: 14px; }
 .t-card { border-radius: 10px; padding: 14px; border: 2px solid; background: #0f172a; }
 .t-free { border-color: #22c55e; }
 .t-occupied { border-color: #ef4444; }
@@ -69,7 +69,10 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; font-
 <details class="panel">
 <summary style="cursor:pointer;font-weight:700;font-size:16px;">Floor Layout Builder (Admin Only — Click to Expand)</summary>
 <p style="font-size:12px;color:#94a3b8;margin:8px 0 12px;">Blocked automatically if any table is occupied/cleaning or has open alerts unless Force Reset is checked.</p>
-<form class="form-inline" action="/tableReservation/layout" method="POST">
+<details class="panel">
+  <summary style="cursor:pointer;font-weight:700;font-size:16px;">Floor Layout Builder (Admin Only — Click to Expand)</summary>
+  <p style="font-size:12px;color:#94a3b8;margin:8px 0 12px;">Blocked automatically if any table is occupied/cleaning or has open alerts unless Force Reset is checked.</p>
+  <form class="form-inline" action="/tableReservation/layout" method="POST">
   <div>
     <label for="tableCount">Table Count</label>
     <input id="tableCount" name="tableCount" type="number" min="1" max="60" value="<%= layout.tableCount %>" required />
@@ -96,11 +99,6 @@ th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; font-
   <button type="submit">Build Grid</button>
 </form>
 </details>
-
-<div class="panel alerts">
-<h2 style="margin-top:0;font-size:16px;">Active Staff Alerts (5-Min Unserved & Cleaning)</h2>
-<% if (!activeAlerts || activeAlerts.length === 0) { %>
-  <div style="font-size:13px;color:#94a3b8;">No active alerts right now.</div>
 <% } else { %>
   <% activeAlerts.forEach(function(a) { %>
     <div class="alert-item">

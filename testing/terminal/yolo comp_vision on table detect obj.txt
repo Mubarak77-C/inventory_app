@@ -9107,3 +9107,162 @@ PY
 .venv_cv/bin/python -m py_compile cv_worker.py && echo "SUCCESS: Step 2 complete, cv_worker.py compiled cleanly"
 Rewrote zone debounce block cleanly.
 SUCCESS: Step 2 complete, cv_worker.py compiled cleanly
+
+#####
+Multi-camera zone merging & camera health/glitch handling
+Step 3A: Add --camera-id & Black/Glitch Frame Guard to cv_worker.py
+
+Let's inspect lines 25–78 of cv_worker.py first so our patch is exact:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba cv_worker.py | sed -n '25,78p'
+ def main():
+    26      parser = argparse.ArgumentParser(description="Low-RAM YOLO Table Occupancy Worker")
+    27      parser.add_argument("--source", required=True, help="Video file path, stream URL, or webcam index like 0")
+    28      parser.add_argument("--api-url", default="http://localhost:3000/api/cv/table-telemetry")
+    29      parser.add_argument("--secret", default=os.getenv("CV_API_SECRET", ""))
+    30      parser.add_argument("--model", default="yolov8n.pt")
+    31      parser.add_argument("--fps", type=float, default=2.5)
+    32      parser.add_argument("--imgsz", type=int, default=416)
+    33      parser.add_argument("--conf", type=float, default=0.45)
+    34      parser.add_argument("--debounce-sec", type=float, default=3.0, help="Debounce seconds for occupied/count changes")
+    35      parser.add_argument("--empty-debounce-sec", type=float, default=15.0, help="Grace seconds before confirming table is empty (buffet/restroom return)")
+    36      parser.add_argument("--loop", action="store_true", help="Loop video file continuously for testing")
+    37      args = parser.parse_args()
+    38
+    39      if not args.secret:
+    40          raise SystemExit("Missing CV_API_SECRET. Set in .env/environment or pass --secret.")
+    41
+    42      src = int(args.source) if args.source.isdigit() else args.source
+    43      model = YOLO(args.model)
+    44
+    45      zones = {
+    46          "T1": {"x": 0.02, "y": 0.05, "w": 0.30, "h": 0.42},
+    47          "T2": {"x": 0.35, "y": 0.05, "w": 0.30, "h": 0.42},
+    48          "T3": {"x": 0.68, "y": 0.05, "w": 0.30, "h": 0.42},
+    49          "T4": {"x": 0.02, "y": 0.52, "w": 0.30, "h": 0.42},
+    50          "T5": {"x": 0.35, "y": 0.52, "w": 0.30, "h": 0.42},
+    51          "T6": {"x": 0.68, "y": 0.52, "w": 0.30, "h": 0.42},
+    52      }
+    53
+    54      pending_count = {k: None for k in zones}
+    55      pending_since = {k: 0.0 for k in zones}
+    56      last_sent_count = {k: None for k in zones}
+    57
+    58      min_interval = 1.0 / max(0.5, args.fps)
+    59      headers = {"X-CV-Secret": args.secret, "Content-Type": "application/json"}
+    60
+    61      while True:
+    62          cap = cv2.VideoCapture(src)
+    63          if not cap.isOpened():
+    64              raise SystemExit(f"Unable to open video source: {args.source}")
+    65
+    66          print(f"Streaming from {args.source} at ~{args.fps} FPS (imgsz={args.imgsz})...")
+    67          while True:
+    68              t0 = time.monotonic()
+    69              ok, frame = cap.read()
+    70              if not ok:
+    71                  break
+    72
+    73              h, w = frame.shape[:2]
+    74              results = model.predict(frame, classes=[0], conf=args.conf, imgsz=args.imgsz, verbose=False)
+    75              boxes = []
+    76              if results and results[0].boxes is not None and len(results[0].boxes.xyxy) > 0:
+    77                  boxes = results[0].boxes.xyxy.cpu().numpy()
+    78
+
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("cv_worker.py")
+text = p.read_text(encoding="utf-8")
+
+if "--camera-id" not in text:
+    text = text.replace(
+        'parser.add_argument("--debounce-sec", type=float, default=3.0, help="Debounce seconds for occupied/count changes")',
+        'parser.add_argument("--camera-id", default="cam_1", help="Camera identifier for multi-camera telemetry merging")\n    parser.add_argument("--debounce-sec", type=float, default=3.0, help="Debounce seconds for occupied/count changes")'
+    )
+
+if "is_glitched_frame" not in text:
+    frame_check = """            h, w = frame.shape[:2]
+            is_glitched_frame = float(frame.mean()) < 8.0 or float(frame.std()) < 5.0
+            if is_glitched_frame:
+                print(f"[GLITCH_SKIP] {args.camera_id}: low brightness/contrast frame detected; skipping count update")
+                sleep_for = min_interval - (time.monotonic() - t0)
+                if sleep_for > 0:
+                    time.sleep(sleep_for)
+                continue
+"""
+    text = text.replace("            h, w = frame.shape[:2]\n", frame_check, 1)
+
+text = text.replace(
+    'payload = {"tableCode": tcode, "occupantCount": int(detected)}',
+    'payload = {"tableCode": tcode, "cameraId": args.camera_id, "occupantCount": int(detected)}'
+)
+
+p.write_text(text, encoding="utf-8")
+print("Updated cv_worker.py with --camera-id and black/glitch frame guard.")
+PY
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "cv_worker.py compiled OK"
+Updated cv_worker.py with --camera-id and black/glitch frame guard.
+cv_worker.py compiled OK
+
+Step 3B: Inspect ingestCvTelemetry in controllers/tableController.js & Wire Multi-Camera Merge
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba controllers/tableController.js | sed -n '220,272p'
+ async function ingestCvTelemetry(req, res, next) {
+   221    try {
+   222      if (!verifyCvSecret(req)) {
+   223        return res.status(401).json({ error: "Invalid or missing CV secret." });
+   224      }
+   225
+   226      const { tableCode, occupantCount } = req.body || {};
+   227      const normalizedCode =
+   228        typeof tableCode === "string" ? tableCode.trim() : "";
+   229
+   230      if (
+   231        !normalizedCode ||
+   232        typeof occupantCount !== "number" ||
+   233        !Number.isInteger(occupantCount) ||
+   234        occupantCount < 0 ||
+   235        occupantCount > MAX_OCCUPANTS_PER_TABLE
+   236      ) {
+   237        return res.status(400).json({
+   238          error: `tableCode and integer occupantCount between 0 and ${MAX_OCCUPANTS_PER_TABLE} are required.`,
+   239        });
+   240      }
+   241
+   242      const tRes = await pool.query(
+   243        `SELECT id, status, occupant_count, capacity, seated_at, updated_at
+   244         FROM public.floor_tables
+   245         WHERE table_code = $1`,
+   246        [normalizedCode],
+   247      );
+   248      if (tRes.rowCount === 0) {
+   249        return res.status(404).json({ error: "Table not found." });
+   250      }
+   251
+   252      const row = tRes.rows[0];
+   253      let nextStatus = "FREE";
+   254      if (occupantCount > 0) {
+   255        nextStatus = "OCCUPIED";
+   256      } else if (row.status === "OCCUPIED") {
+   257        nextStatus = "NEEDS_CLEANING";
+   258      } else {
+   259        nextStatus = row.status;
+   260      }
+   261
+   262      const updated = await tableModel.setTableState(row.id, {
+   263        status: nextStatus,
+   264        occupantCount,
+   265      });
+   266      return res.json({ ok: true, table: updated });
+   267    } catch (err) {
+   268      next(err);
+   269    }
+   270  }
+   271
+   272  module.exports = {
+
+    ##

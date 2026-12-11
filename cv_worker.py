@@ -31,6 +31,7 @@ def main():
     parser.add_argument("--fps", type=float, default=2.5)
     parser.add_argument("--imgsz", type=int, default=416)
     parser.add_argument("--conf", type=float, default=0.45)
+    parser.add_argument("--camera-id", default="cam_1", help="Camera identifier for multi-camera telemetry merging")
     parser.add_argument("--debounce-sec", type=float, default=3.0, help="Debounce seconds for occupied/count changes")
     parser.add_argument("--empty-debounce-sec", type=float, default=15.0, help="Grace seconds before confirming table is empty (buffet/restroom return)")
     parser.add_argument("--loop", action="store_true", help="Loop video file continuously for testing")
@@ -71,6 +72,13 @@ def main():
                 break
 
             h, w = frame.shape[:2]
+            is_glitched_frame = float(frame.mean()) < 8.0 or float(frame.std()) < 5.0
+            if is_glitched_frame:
+                print(f"[GLITCH_SKIP] {args.camera_id}: low brightness/contrast frame detected; skipping count update")
+                sleep_for = min_interval - (time.monotonic() - t0)
+                if sleep_for > 0:
+                    time.sleep(sleep_for)
+                continue
             results = model.predict(frame, classes=[0], conf=args.conf, imgsz=args.imgsz, verbose=False)
             boxes = []
             if results and results[0].boxes is not None and len(results[0].boxes.xyxy) > 0:
@@ -83,7 +91,7 @@ def main():
                     pending_count[tcode] = detected
                     pending_since[tcode] = now
                 elif (now - pending_since[tcode]) >= (args.empty_debounce_sec if detected == 0 else args.debounce_sec) and last_sent_count[tcode] != detected:
-                    payload = {"tableCode": tcode, "occupantCount": int(detected)}
+                    payload = {"tableCode": tcode, "cameraId": args.camera_id, "occupantCount": int(detected)}
                     try:
                         resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
                         if resp.ok:

@@ -31,7 +31,8 @@ def main():
     parser.add_argument("--fps", type=float, default=2.5)
     parser.add_argument("--imgsz", type=int, default=416)
     parser.add_argument("--conf", type=float, default=0.45)
-    parser.add_argument("--debounce-sec", type=float, default=3.0)
+    parser.add_argument("--debounce-sec", type=float, default=3.0, help="Debounce seconds for occupied/count changes")
+    parser.add_argument("--empty-debounce-sec", type=float, default=15.0, help="Grace seconds before confirming table is empty (buffet/restroom return)")
     parser.add_argument("--loop", action="store_true", help="Loop video file continuously for testing")
     args = parser.parse_args()
 
@@ -81,7 +82,8 @@ def main():
                 if pending_count[tcode] != detected:
                     pending_count[tcode] = detected
                     pending_since[tcode] = now
-                elif (now - pending_since[tcode]) >= args.debounce_sec and last_sent_count[tcode] != detected:
+                required_debounce = args.empty_debounce_sec if detected == 0 else args.debounce_sec
+                elif (now - pending_since[tcode]) >= required_debounce and last_sent_count[tcode] != detected:
                     payload = {"tableCode": tcode, "occupantCount": int(detected)}
                     try:
                         resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)

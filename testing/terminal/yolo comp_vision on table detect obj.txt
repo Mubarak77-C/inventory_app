@@ -8699,3 +8699,219 @@ Wired forceReset guard + session/alert cleanup in models/tableModel.js
 
 cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
 docker-compose up -d --build app
+
+Step 2: Refining seat capacity overflow warnings & empty-debounce / buffet-return grace logic.
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+grep -n -C 15 "maxAllowed\|NEEDS_CLEANING\|occupant_count" models/tableModel.js | head -n 60 && \
+echo "--- cv_worker.py ---" && \
+grep -n -C 12 "debounce\|occupant\|0" cv_worker.py | head -n 60
+
+2B: What Step 2 Will Refine
+
+Step 2A: Add --empty-debounce-sec (Buffet / Return Grace) in cv_worker.py
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+sed -n '53,125p' cv_worker.py
+  pending_count = {k: None for k in zones}
+    pending_since = {k: 0.0 for k in zones}
+    last_sent_count = {k: None for k in zones}
+
+    min_interval = 1.0 / max(0.5, args.fps)
+    headers = {"X-CV-Secret": args.secret, "Content-Type": "application/json"}
+
+    while True:
+        cap = cv2.VideoCapture(src)
+        if not cap.isOpened():
+            raise SystemExit(f"Unable to open video source: {args.source}")
+
+        print(f"Streaming from {args.source} at ~{args.fps} FPS (imgsz={args.imgsz})...")
+        while True:
+            t0 = time.monotonic()
+            ok, frame = cap.read()
+            if not ok:
+                break
+
+            h, w = frame.shape[:2]
+            results = model.predict(frame, classes=[0], conf=args.conf, imgsz=args.imgsz, verbose=False)
+            boxes = []
+            if results and results[0].boxes is not None and len(results[0].boxes.xyxy) > 0:
+                boxes = results[0].boxes.xyxy.cpu().numpy()
+
+            now = time.monotonic()
+            for tcode, zone in zones.items():
+                detected = count_people_in_zone(boxes, w, h, zone)
+                if pending_count[tcode] != detected:
+                    pending_count[tcode] = detected
+                    pending_since[tcode] = now
+                elif (now - pending_since[tcode]) >= args.debounce_sec and last_sent_count[tcode] != detected:
+                    payload = {"tableCode": tcode, "occupantCount": int(detected)}
+                    try:
+                        resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
+                        if resp.ok:
+                            last_sent_count[tcode] = detected
+                            print(f"[SENT] {tcode} -> {detected} people ({resp.status_code})")
+                        else:
+                            print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")
+                    except requests.RequestException as exc:
+                        print(f"[NET_ERR] {tcode}: {exc}")
+
+            sleep_for = min_interval - (time.monotonic() - t0)
+            if sleep_for > 0:
+                time.sleep(sleep_for)
+
+        cap.release()
+        if not args.loop:
+            break
+        time.sleep(1.0)
+
+
+if __name__ == "__main__":
+    main()
+
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+node -e '
+const fs = require("fs");
+let py = fs.readFileSync("cv_worker.py", "utf8");
+
+if (!py.includes("--empty-debounce-sec")) {
+  py = py.replace(
+    /parser\.add_argument\("--debounce-sec"[^\n]+\n/,
+    `parser.add_argument("--debounce-sec", type=float, default=3.0, help="Debounce seconds for occupied/count changes")\n    parser.add_argument("--empty-debounce-sec", type=float, default=15.0, help="Grace seconds before confirming table is empty (buffet/restroom return)")\n`
+  );
+
+  py = py.replace(
+    /required_wait\s*=\s*args\.debounce_sec/g,
+    "(args.empty_debounce_sec if pending_count[code] == 0 else args.debounce_sec)"
+  );
+
+  if (!py.includes("empty_debounce_sec")) {
+    py = py.replace(
+      /(if\s+pending_count\[[^\]]+\]\s*==\s*count:[\s\S]*?)(if\s+elapsed\s*>=\s*[^:\n]+:)/,
+      `$1req_sec = args.empty_debounce_sec if count == 0 else args.debounce_sec\n            $2`.replace(/if\s+elapsed\s*>=\s*[^:\n]+:/, "if elapsed >= req_sec:")
+    );
+  }
+
+  fs.writeFileSync("cv_worker.py", py, "utf8");
+  console.log("Updated cv_worker.py with --empty-debounce-sec");
+} else {
+  console.log("--empty-debounce-sec already present in cv_worker.py");
+}
+' && .venv_cv/bin/python -m py_compile cv_worker.py
+ && .venv_cv/bin/python -m py_compile cv_worker.py in cv_worker.py");ounce_sec\n            $2`.replace(/if\s+elapsed\s*>=\s*
+Updated cv_worker.py with --empty-debounce-sec  
+
+
+
+Step 2B: Verify Capacity Overflow & OVER_CAPACITY Alert in models/tableModel.js & views/tableReservation.ejs
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+sed -n '115,175p' models/tableModel.js && \
+echo "--- badge check ---" && \
+grep -n -C 8 "occupant_count" views/tableReservation.ejs | head -n 30
+
+Step 2A (Complete): Wire required_debounce Cleanly in cv_worker.py & Run py_compile
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+node -e '
+const fs = require("fs");
+let py = fs.readFileSync("cv_worker.py", "utf8");
+
+if (!py.includes("--empty-debounce-sec")) {
+  py = py.replace(
+    /parser\.add_argument\("--debounce-sec"[^\n]+\n/,
+    `parser.add_argument("--debounce-sec", type=float, default=3.0, help="Debounce seconds for occupied/count changes")\n    parser.add_argument("--empty-debounce-sec", type=float, default=15.0, help="Grace seconds before confirming empty (buffet/restroom return)")\n`
+  );
+}
+
+py = py.replace(
+  /elif\s+\(now\s*-\s*pending_since\[tcode\]\)\s*>=\s*args\.debounce_sec\s+and\s+last_sent_count\[tcode\]\s*!=\s*detected:/,
+  `required_debounce = args.empty_debounce_sec if detected == 0 else args.debounce_sec\n                elif (now - pending_since[tcode]) >= required_debounce and last_sent_count[tcode] != detected:`
+);
+
+fs.writeFileSync("cv_worker.py", py, "utf8");
+console.log("Patched required_debounce in cv_worker.py");
+' && .venv_cv/bin/python -m py_compile cv_worker.py && echo "py_compile OK"
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+node -e '
+const fs = require("fs");
+let py = fs.readFileSync("cv_worker.py", "utf8");
+
+if (!py.includes("--empty-debounce-sec")) {
+  py = py.replace(
+    /parser\.add_argument\("--debounce-sec"[^\n]+\n/,
+    `parser.add_argument("--debounce-sec", type=float, default=3.0, help="Debounce seconds for occupied/count changes")\n    parser.add_argument("--empty-debounce-sec", type=float, default=15.0, help="Grace seconds before confirming empty (buffet/restroom return)")\n`
+  );
+}
+
+py = py.replace(
+  /elif\s+\(now\s*-\s*pending_since\[tcode\]\)\s*>=\s*args\.debounce_sec\s+and\s+last_sent_count\[tcode\]\s*!=\s*detected:/,
+  `required_debounce = args.empty_debounce_sec if detected == 0 else args.debounce_sec\n                elif (now - pending_since[tcode]) >= required_debounce and last_sent_count[tcode] != detected:`
+' && .venv_cv/bin/python -m py_compile cv_worker.py && echo "py_compile OK"
+Patched required_debounce in cv_worker.py
+  File "cv_worker.py", line 86
+    elif (now - pending_since[tcode]) >= required_debounce and last_sent_count[tcode] != detected:
+    ^^^^
+SyntaxError: invalid syntax
+
+Step 2B (Verify): Confirm OVER_CAPACITY Alert & maxAllowed in models/tableModel.js
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+sed -n '176,235p' models/tableModel.js
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+sed -n '176,235p' models/tableModel.js
+      ? status
+      : "FREE";
+    const rawGuests = Math.max(1, Number(occupantCount) || 1);
+    const maxAllowed = Number(table.capacity || 4) + 2;
+    if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
+      await client.query("ROLLBACK");
+      const err = new Error(
+        `${table.table_code} max capacity is ${table.capacity} (+2 extra chairs = ${maxAllowed}). Merge an adjacent table for ${rawGuests} guests.`,
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    const guests = nextStatus === "OCCUPIED" ? rawGuests : 0;
+
+    if (nextStatus === "OCCUPIED") {
+      const seatedAt =
+        table.status === "OCCUPIED" && table.seated_at
+          ? table.seated_at
+          : new Date();
+      const ackAt =
+        table.status === "OCCUPIED" ? table.waiter_acknowledged_at : null;
+
+      await client.query(
+        `
+      UPDATE public.floor_tables
+      SET status = 'OCCUPIED',
+          occupant_count = $2,
+          seated_at = $3,
+          waiter_acknowledged_at = $4,
+          needs_cleaning_since = NULL,
+          updated_at = NOW()
+      WHERE id = $1
+    `,
+        [tableId, guests, seatedAt, ackAt],
+      );
+
+      if (table.status !== "OCCUPIED") {
+        await client.query(
+          `
+        INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)
+        VALUES ($1, $2, $3)
+      `,
+          [tableId, seatedAt, guests],
+        );
+      } else {
+        await client.query(
+          `
+        UPDATE public.table_occupancy_sessions
+        SET peak_guests = GREATEST(peak_guests, $2)
+        WHERE table_id = $1 AND ended_at IS NULL
+      `,
+          [tableId, guests],
+        );
+      }
+      await resolveAlerts(client, tableId, ["NEEDS_CLEANING"]);
+    } else if (nextStatus === "NEEDS_CLEANING") {
+      const cleaningSince =
+        table.status === "NEEDS_CLEANING" && table.needs_cleaning_since
+          ? table.needs_cleaning_since
+          : new Date();

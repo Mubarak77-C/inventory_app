@@ -8379,3 +8379,179 @@ conname | floor_tables_table_code_key
 | Occupant count cannot be negative | ✅ |
 | One active session per table | ✅ |
 | One unresolved alert per table per alert type | ✅ |
+
+Next: Maximum occupancy design
+Before changing the schema, let's settle the rule:
+
+For a table with 4 chairs:
+- Standard capacity: 4
+- Additional guests allowed: 2
+- Maximum allowed: 6
+- If 7 guests are detected: keep status OCCUPIED and raise MAX_CAPACITY_EXCEEDED alert.
+My recommendation: Add a separate max_allowed_occupants column to floor_tables, rather than hardcoding an extra allowance of 2 in the database.
+
+This allows different tables to have different limits.
+
+grep -n -E -C 5 "capacity|occupant_count|max_allowed_occupants" \
+models/tableModel.js controllers/tableController.js
+const maxAllowed = Number(table.capacity || 4) + 2;
+
+if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
+    await client.query("ROLLBACK");
+    const err = new Error(
+        `${table.table_code} max capacity is ${table.capacity} (+2 extra chairs = ${maxAllowed}). Merge an adjacent table for ${rawGuests} guests.`,
+    );
+    err.statusCode = 400;
+    throw err;
+}
+| Guests detected | Current behaviour |
+|---:|---|
+| 4 | Accepted |
+| 5 | Accepted |
+| 6 | Accepted |
+| 7 | Rejected with HTTP 400 |
+The problem
+Your intended behaviour was:
+- Keep the table OCCUPIED.
+- Record the detected guest count.
+- Generate a MAX_CAPACITY_EXCEEDED alert.
+- Notify restaurant staff.
+But the current code rejects the occupancy update when guests exceed six.
+
+This is a functional mismatch between your intended business logic and your current implementation.
+sed -n '120,270p' models/tableModel.js
+sed -n '1,30p' controllers/tableController.js
+sed -n '220,290p' controllers/tableController.js
+
+Confirmed issue: Over-capacity detection rejects occupancy
+In tableModel.js:
+const maxAllowed = Number(table.capacity || 4) + 2;
+
+if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
+    await client.query("ROLLBACK");
+    // Returns HTTP 400
+}
+| Detected guests | Current result |
+|---:|---|
+| 4 | Accepted |
+| 5 | Accepted |
+| 6 | Accepted |
+| 7 | Rejected |
+This conflicts with your intended behaviour.
+
+Correct intended behaviour:
+
+If the camera detects seven guests:
+- Keep table status OCCUPIED.
+- Record seven detected guests.
+- Update the occupancy session's peak guest count.
+- Create a MAX_CAPACITY_EXCEEDED alert.
+- Notify staff.
+We should not roll back the entire occupancy update just because the table exceeds its limit.
+
+Another important finding: Your controller has a separate limit
+const MAX_OCCUPANTS_PER_TABLE =
+    Number(process.env.CV_MAX_OCCUPANTS || 50);
+
+One design decision
+Currently, the model calculates:
+    const maxAllowed = Number(table.capacity || 4) + 2;
+
+    This hardcodes two additional guests for every table.
+
+My recommendation is to eventually use:
+- capacity: standard seating capacity.
+- max_allowed_occupants: actual permitted maximum.
+- occupant_count: currently detected guests.
+That allows different tables to have different maximums.
+4. Next: Inspect alert creation before changing code
+We need to check how ensureActiveAlert() works and whether your database currently permits a MAX_CAPACITY_EXCEEDED alert type.
+
+Return to Ubuntu Bash and run:
+grep -n -A45 -B5 "async function ensureActiveAlert" models/tableModel.js
+Then inspect the alert constraint in PostgreSQL:
+SELECT
+    conname,
+    pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'public.table_alerts'::regclass
+AND contype = 'c';
+Run the second query inside PostgreSQL.
+
+Don't modify anything yet.
+
+Once we inspect these two pieces, we can implement over-capacity alerts without breaking your existing cleaning and unserved alerts.
+
+##command postgres db enter
+query bash
+docker exec -it inventory_postgres psql -U postgres -d inventory_db
+psql (15.20 (Debian 15.20-1.pgdg12+1))
+Type "help" for help.
+
+inventory_db=# SELECT
+    conname,
+    pg_get_constraintdef(oid)
+FROM pg_constraint
+WHERE conrelid = 'public.table_alerts'::regclass
+AND contype = 'c';
+conname            |                                                     pg_get_constraintdef                                                      
+-------------------------------+-------------------------------------------------------------------------------------------------------------------------------
+ table_alerts_alert_type_check | CHECK (((alert_type)::text = ANY ((ARRAY['UNSERVED_5MIN'::character varying, 'NEEDS_CLEANING'::character varying])::text[])))
+(1 row)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app
+
+grep -n -A45 -B5 "async function ensureActiveAlert" models/tableModel.js
+
+grep -n -A45 -B5 "async function ensureActiveAlert" models/tableModel.js
+103-  } finally {
+104-    client.release();
+105-  }
+106-}
+107-
+108:async function ensureActiveAlert(client, tableId, alertType, message) {
+109-  const existing = await client.query(
+110-    `SELECT id FROM public.table_alerts WHERE table_id = $1 AND alert_type = $2 AND is_resolved = FALSE LIMIT 1`,
+111-    [tableId, alertType],
+112-  );
+113-  if (existing.rowCount === 0) {
+114-    await client.query(
+115-      `INSERT INTO public.table_alerts (table_id, alert_type, message) VALUES ($1, $2, $3)`,
+116-      [tableId, alertType, message],
+117-    );
+118-  }
+119-}
+120-
+121-async function resolveAlerts(client, tableId, alertTypes = []) {
+122-  if (alertTypes.length === 0) {
+123-    await client.query(
+124-      `UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = NOW() WHERE table_id = $1 AND is_resolved = FALSE`,
+125-      [tableId],
+126-    );
+127-  } else {
+128-    await client.query(
+129-      `UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = NOW() WHERE table_id = $1 AND alert_type = ANY($2::text[]) AND is_resolved = FALSE`,
+130-      [tableId, alertTypes],
+131-    );
+132-  }
+133-}
+134-
+135-async function setTableState(tableId, { status, occupantCount = 0 }) {
+136-  const client = await pool.connect();
+137-  try {
+138-    await client.query("BEGIN");
+139-    const curRes = await client.query(
+140-      `SELECT * FROM public.floor_tables WHERE id = $1 FOR UPDATE`,
+141-      [tableId],
+142-    );
+143-    if (curRes.rowCount === 0) {
+144-      await client.query("ROLLBACK");
+145-      return null;
+146-    }
+147-    const table = curRes.rows[0];
+148-    const nextStatus = ["FREE", "OCCUPIED", "NEEDS_CLEANING"].includes(status)
+149-      ? status
+150-      : "FREE";
+151-    const rawGuests = Math.max(1, Number(occupantCount) || 1);
+152-    const maxAllowed = Number(table.capacity || 4) + 2;
+153-    if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {

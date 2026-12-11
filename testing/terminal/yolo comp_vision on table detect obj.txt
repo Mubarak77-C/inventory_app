@@ -8245,3 +8245,137 @@ AND indexname = 'idx_unique_unresolved_table_alert';
 | No duplicate active sessions currently | ✅ Confirmed |
 | No duplicate unresolved alerts currently | ✅ Confirmed |
 | One unresolved alert per table per alert type | ✅ Installed and verified |
+
+###Database integrity for table occupancy
+   conname           |                                                              constraint_definition                                                              
+-----------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------
+ floor_tables_pkey           | PRIMARY KEY (id)
+ floor_tables_status_check   | CHECK (((status)::text = ANY ((ARRAY['FREE'::character varying, 'OCCUPIED'::character varying, 'NEEDS_CLEANING'::character varying])::text[])))
+ floor_tables_table_code_key | UNIQUE (table_code)
+:
+| Constraint | Purpose | Result |
+|---|---|---|
+| `floor_tables_pkey` | Prevents duplicate table IDs | ✅ |
+| `floor_tables_table_code_key` | Prevents duplicate table codes | ✅ |
+| `floor_tables_status_check` | Restricts status to FREE, OCCUPIED or NEEDS_CLEANING | ✅ |
+
+What is missing?
+There are currently no database constraints validating:
+1. capacity must be greater than zero.
+2. occupant_count must not be negative.
+3. occupant_count must not exceed the configured maximum allowed occupants.
+One important design decision: your restaurant allows extra guests beyond the chair count. For example, 4 chairs plus 2 additional guests means a maximum of 6.
+
+We should therefore avoid incorrectly enforcing occupant_count <= capacity.
+
+actual table data
+SELECT
+    table_code,
+    capacity,
+    occupant_count,
+    status
+FROM public.floor_tables
+ORDER BY id;
+table_code | capacity | occupant_count | status 
+------------+----------+----------------+--------
+ T1         |        4 |              0 | FREE
+ T2         |        4 |              0 | FREE
+ T3         |        4 |              0 | FREE
+ T4         |        4 |              0 | FREE
+ T5         |        4 |              0 | FREE
+(5 rows)
+
+inventory_db=# 
+
+Add basic database validation
+ALTER TABLE public.floor_tables
+ADD CONSTRAINT floor_tables_capacity_positive
+CHECK (capacity > 0);
+
+ALTER TABLE public.floor_tables
+ADD CONSTRAINT floor_tables_occupant_count_nonnegative
+CHECK (occupant_count >= 0);
+ALTER TABLE
+ALTER TABLE
+| Rule | Protection |
+|---|---|
+| Capacity must be positive | ✅ |
+| Occupant count cannot be negative | ✅ |
+| One active session per table | ✅ |
+| One unresolved alert per table per alert type | ✅ |
+
+##Verify all four protection
+SELECT
+    conname,
+    pg_get_constraintdef(oid) AS definition
+FROM pg_constraint
+WHERE conrelid = 'public.floor_tables'::regclass
+ORDER BY conname;
+               conname                 |                                                                   definition                                                                    
+-----------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------
+ floor_tables_capacity_positive          | CHECK ((capacity > 0))
+ floor_tables_occupant_count_nonnegative | CHECK ((occupant_count >= 0))
+ floor_tables_pkey                       | PRIMARY KEY (id)
+ floor_tables_status_check               | CHECK (((status)::text = ANY ((ARRAY['FREE'::character varying, 'OCCUPIED'::charact
+:
+
+##Verify the complete constraint list
+SELECT
+    conname,
+    pg_get_constraintdef(oid) AS definition
+FROM pg_constraint
+WHERE conrelid = 'public.floor_tables'::regclass
+ORDER BY conname;
+        conname                 |                                                                   definition                                                                    
+-----------------------------------------+-------------------------------------------------------------------------------------------------------------------------------------------------
+ floor_tables_capacity_positive          | CHECK ((capacity > 0))
+ floor_tables_occupant_count_nonnegative | CHECK ((occupant_count >= 0))
+ floor_tables_pkey                       | PRIMARY KEY (id)
+ floor_tables_status_check               | CHECK (((status)::text = ANY ((ARRAY['FREE'::character varying, 'OCCUPIED'::charact:
+
+ inventory_db=#\x
+Expanded display is on.
+
+SELECT conname
+FROM pg_constraint
+WHERE conrelid = 'public.floor_tables'::regclass
+ORDER BY conname;
+
+-[ RECORD 1 ]------------------------------------
+conname | floor_tables_capacity_positive
+-[ RECORD 2 ]------------------------------------
+conname | floor_tables_occupant_count_nonnegative
+-[ RECORD 3 ]------------------------------------
+conname | floor_tables_pkey
+-[ RECORD 4 ]------------------------------------
+conname | floor_tables_status_check
+-[ RECORD 5 ]------------------------------------
+conname | floor_tables_table_code_key
+
+(END)
+:
+
+We have confirmed these four constraints:
+1. floor_tables_capacity_positive
+2. floor_tables_occupant_count_nonnegative
+3. floor_tables_pkey
+4. floor_tables_status_check
+The fifth record is cut off, so let's identify it separately
+
+SELECT conname
+FROM pg_constraint
+WHERE conrelid = 'public.floor_tables'::regclass
+AND conname LIKE '%table_code%';
+
+-[ RECORD 1 ]------------------------
+conname | floor_tables_table_code_key
+
+| Protection | Status |
+|---|---|
+| Unique table IDs | ✅ |
+| Unique table codes | ✅ |
+| Valid table statuses | ✅ |
+| Capacity greater than zero | ✅ |
+| Occupant count cannot be negative | ✅ |
+| One active session per table | ✅ |
+| One unresolved alert per table per alert type | ✅ |

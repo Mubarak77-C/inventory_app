@@ -9525,3 +9525,50 @@ Here is a quick recap of what is in place across the stack:
     Capacity & Return Grace (Step 2): cv_worker.py supports --empty-debounce-sec for temporary empty/return states alongside --debounce-sec, while the backend and UI cap extra chairs (capacity + 2) and display overflow indicators.
 
     Multi-Camera & Glitch Protection (Step 3): cv_worker.py sends --camera-id and skips 0-count updates on black/low-contrast frames, and controllers/tableController.js merges recent per-camera readings (15s window) via Math.max(...) while pruning stale entrie
+    ####
+
+    Scenario: Extra Chairs Allowed vs. Overflow Rejected (T1
+    Test occupantCount: 6 (capacity + 2 — should succeed and keep T1 as OCCUPIED)
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -w "\nHTTP_STATUS:%{http_code}\n" -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":6}'
+  {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":6,"seated_at":"2026-12-11T12:24:38.938Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T12:24:38.937Z"}}
+
+  Test occupantCount: 7 (capacity + 3 — should fail with 400 and the merge-table message):
+
+Bash
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -w "\nHTTP_STATUS:%{http_code}\n" -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":7}'
+
+  <!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error</title>
+</head>
+<body>
+<pre>Error: T1 max capacity is 4 (+2 extra chairs = 6). Merge an adjacent table for 7 guests.<br> &nbsp; &nbsp;at Object.setTableState (/app/models/tableModel.js:182:19)<br> &nbsp; &nbsp;at process.processTicksAndRejections (node:internal/process/task_queues:95:5)<br> &nbsp; &nbsp;at async ingestCvTelemetry (/app/controllers/tableController.js:288:21)</pre>
+</body>
+</html>
+
+HTTP_STATUS:400
+
+
+Reset T1 back to FREE (occupant_count = 0) so your floor stays clean:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+   id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1

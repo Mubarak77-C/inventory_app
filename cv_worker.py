@@ -82,8 +82,7 @@ def main():
                 if pending_count[tcode] != detected:
                     pending_count[tcode] = detected
                     pending_since[tcode] = now
-                required_debounce = args.empty_debounce_sec if detected == 0 else args.debounce_sec
-                elif (now - pending_since[tcode]) >= required_debounce and last_sent_count[tcode] != detected:
+                elif (now - pending_since[tcode]) >= (args.empty_debounce_sec if detected == 0 else args.debounce_sec) and last_sent_count[tcode] != detected:
                     payload = {"tableCode": tcode, "occupantCount": int(detected)}
                     try:
                         resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
@@ -94,7 +93,6 @@ def main():
                             print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")
                     except requests.RequestException as exc:
                         print(f"[NET_ERR] {tcode}: {exc}")
-
             sleep_for = min_interval - (time.monotonic() - t0)
             if sleep_for > 0:
                 time.sleep(sleep_for)

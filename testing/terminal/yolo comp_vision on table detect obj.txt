@@ -8915,3 +8915,195 @@ sed -n '176,235p' models/tableModel.js
         table.status === "NEEDS_CLEANING" && table.needs_cleaning_since
           ? table.needs_cleaning_since
           : new Date();
+
+          Fix cv_worker.py Line 86 & Verify py_compile
+          cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+sed -n '80,95p' cv_worker.py
+          
+            for tcode, zone in zones.items():
+                detected = count_people_in_zone(boxes, w, h, zone)
+                if pending_count[tcode] != detected:
+                    pending_count[tcode] = detected
+                    pending_since[tcode] = now
+                required_debounce = args.empty_debounce_sec if detected == 0 else args.debounce_sec
+                elif (now - pending_since[tcode]) >= required_debounce and last_sent_count[tcode] != detected:
+                    payload = {"tableCode": tcode, "occupantCount": int(detected)}
+                    try:
+                        resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
+                        if resp.ok:
+                            last_sent_count[tcode] = detected
+                            print(f"[SENT] {tcode} -> {detected} people ({resp.status_code})")
+                        else:
+                            print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")
+                    except requests.RequestException as exc:
+
+                    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+node -e '
+const fs = require("fs");
+let py = fs.readFileSync("cv_worker.py", "utf8");
+
+py = py.replace(
+  /required_debounce\s*=\s*args\.empty_debounce_sec if detected == 0 else args\.debounce_sec\s*\n\s*elif\s+\(now\s*-\s*pending_since\[tcode\]\)\s*>=\s*required_debounce\s+and\s+last_sent_count\[tcode\]\s*!=\s*detected:/,
+  `                required_debounce = args.empty_debounce_sec if detected == 0 else args.debounce_sec
+                elif (now - pending_since[tcode]) >= required_debounce and last_sent_count[tcode] != detected:`
+);
+
+fs.writeFileSync("cv_worker.py", py, "utf8");
+' && .venv_cv/bin/python -m py_compile cv_worker.py && echo "py_compile OK"
+Sorry: IndentationError: unexpected indent (cv_worker.py, line 85
+
+fix indentation
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python -c '
+from pathlib import Path
+p = Path("cv_worker.py")
+text = p.read_text(encoding="utf-8")
+bad = """                required_debounce = args.empty_debounce_sec if detected == 0 else args.debounce_sec
+                elif (now - pending_since[tcode]) >= required_debounce and last_sent_count[tcode] != detected:"""
+good = """                elif (now - pending_since[tcode]) >= (args.empty_debounce_sec if detected == 0 else args.debounce_sec) and last_sent_count[tcode] != detected:"""
+assert bad in text, "Expected bad block not found"
+p.write_text(text.replace(bad, good, 1), encoding="utf-8")
+print("Fixed indentation in cv_worker.py")
+' && .venv_cv/bin/python -m py_compile cv_worker.py && echo "Step 2 OK: py_compile passed"
+Sorry: IndentationError: unexpected indent (cv_worker.py, line 85)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba cv_worker.py | sed -n '75,105p'
+boxes = []
+    76              if results and results[0].boxes is not None and len(results[0].boxes.xyxy) > 0:
+    77                  boxes = results[0].boxes.xyxy.cpu().numpy()
+    78
+    79              now = time.monotonic()
+    80              for tcode, zone in zones.items():
+    81                  detected = count_people_in_zone(boxes, w, h, zone)
+    82                  if pending_count[tcode] != detected:
+    83                      pending_count[tcode] = detected
+    84                      pending_since[tcode] = now
+    85                                  elif (now - pending_since[tcode]) >= (args.empty_debounce_sec if detected == 0 else args.debounce_sec) and last_sent_count[tcode] != detected:
+    86                      payload = {"tableCode": tcode, "occupantCount": int(detected)}
+    87                      try:
+    88                          resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
+    89                          if resp.ok:
+    90                              last_sent_count[tcode] = detected
+    91                              print(f"[SENT] {tcode} -> {detected} people ({resp.status_code})")
+    92                          else:
+    93                              print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")
+    94                      except requests.RequestException as exc:
+    95                          print(f"[NET_ERR] {tcode}: {exc}")
+    96
+    97              sleep_for = min_interval - (time.monotonic() - t0)
+    98              if sleep_for > 0:
+    99                  time.sleep(sleep_for)
+   100
+   101          cap.release()
+   102          if not args.loop:
+   103              break
+   104          time.sleep(1.0)
+
+   cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("cv_worker.py")
+lines = p.read_text(encoding="utf-8").splitlines()
+
+fixed = []
+for line in lines:
+    stripped = line.lstrip(" ")
+    if stripped.startswith("required_debounce = ") and "empty_debounce_sec" in stripped:
+        # Skip standalone misaligned required_debounce line; we'll put it cleanly inside elif
+        continue
+    if stripped.startswith("elif (now - pending_since[tcode]) >="):
+        indent = " " * (len(line) - len(stripped))
+        fixed.append(f"{indent}req_sec = args.empty_debounce_sec if detected == 0 else args.debounce_sec")
+        fixed.append(f"{indent}elif (now - pending_since[tcode]) >= req_sec and last_sent_count[tcode] != detected:")
+        continue
+    fixed.append(line)
+
+p.write_text("\n".join(fixed) + "\n", encoding="utf-8")
+print("Wrote fixed cv_worker.py")
+PY
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "SUCCESS: cv_worker.py compiled cleanly"
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "SUCCESS: cv_worker.py compiled cleanly"
+Wrote fixed cv_worker.py
+Sorry: IndentationError: unexpected indent (cv_worker.py, line 85)
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba cv_worker.py | sed -n '75,105p'
+ boxes = []
+    76              if results and results[0].boxes is not None and len(results[0].boxes.xyxy) > 0:
+    77                  boxes = results[0].boxes.xyxy.cpu().numpy()
+    78
+    79              now = time.monotonic()
+    80              for tcode, zone in zones.items():
+    81                  detected = count_people_in_zone(boxes, w, h, zone)
+    82                  if pending_count[tcode] != detected:
+    83                      pending_count[tcode] = detected
+    84                      pending_since[tcode] = now
+    85                                  req_sec = args.empty_debounce_sec if detected == 0 else args.debounce_sec
+    86                                  elif (now - pending_since[tcode]) >= req_sec and last_sent_count[tcode] != detected:
+    87                      payload = {"tableCode": tcode, "occupantCount": int(detected)}
+    88                      try:
+    89                          resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
+    90                          if resp.ok:
+    91                              last_sent_count[tcode] = detected
+    92                              print(f"[SENT] {tcode} -> {detected} people ({resp.status_code})")
+    93                          else:
+    94                              print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")
+    95                      except requests.RequestException as exc:
+    96                          print(f"[NET_ERR] {tcode}: {exc}")
+    97
+    98              sleep_for = min_interval - (time.monotonic() - t0)
+    99              if sleep_for > 0:
+   100                  time.sleep(sleep_for)
+   101
+   102          cap.release()
+   103          if not args.loop:
+   104              break
+   105          time.sleep(1.0)
+
+   cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("cv_worker.py")
+lines = p.read_text(encoding="utf-8").splitlines()
+
+new_lines = []
+i = 0
+while i < len(lines):
+    s = lines[i].lstrip(" ")
+    if s.startswith("detected = count_people_in_zone(boxes, w, h, zone)"):
+        new_lines.extend([
+            "                detected = count_people_in_zone(boxes, w, h, zone)",
+            "                if pending_count[tcode] != detected:",
+            "                    pending_count[tcode] = detected",
+            "                    pending_since[tcode] = now",
+            "                elif (now - pending_since[tcode]) >= (args.empty_debounce_sec if detected == 0 else args.debounce_sec) and last_sent_count[tcode] != detected:",
+            "                    payload = {\"tableCode\": tcode, \"occupantCount\": int(detected)}",
+            "                    try:",
+            "                        resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)",
+            "                        if resp.ok:",
+            "                            last_sent_count[tcode] = detected",
+            "                            print(f\"[SENT] {tcode} -> {detected} people ({resp.status_code})\")",
+            "                        else:",
+            "                            print(f\"[ERR] {tcode} -> {resp.status_code}: {resp.text}\")",
+            "                    except requests.RequestException as exc:",
+            "                        print(f\"[NET_ERR] {tcode}: {exc}\")",
+        ])
+        i += 1
+        while i < len(lines):
+            cur_s = lines[i].lstrip(" ")
+            if cur_s.startswith("sleep_for = "):
+                break
+            i += 1
+        continue
+    new_lines.append(lines[i])
+    i += 1
+
+p.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+print("Rewrote zone debounce block cleanly.")
+PY
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "SUCCESS: Step 2 complete, cv_worker.py compiled cleanly"
+Rewrote zone debounce block cleanly.
+SUCCESS: Step 2 complete, cv_worker.py compiled cleanly

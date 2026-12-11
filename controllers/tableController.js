@@ -217,13 +217,39 @@ async function closeExpiredSessionIfStale(clientOrPool, tableRow) {
   return tableRow;
 }
 
+const recentCameraReadings = new Map();
+const MULTI_CAM_WINDOW_MS = 15000;
+
+function mergeCameraReading(tableCode, cameraId, count) {
+  const now = Date.now();
+  const camKey = String(cameraId || "default_cam").trim() || "default_cam";
+  const mapKey = `${tableCode}::${camKey}`;
+  recentCameraReadings.set(mapKey, { tableCode, camKey, count, updatedAt: now });
+
+  let mergedCount = count;
+  let activeCameras = 0;
+  for (const [k, entry] of recentCameraReadings.entries()) {
+    if (now - entry.updatedAt > MULTI_CAM_WINDOW_MS) {
+      recentCameraReadings.delete(k);
+      continue;
+    }
+    if (entry.tableCode === tableCode) {
+      activeCameras += 1;
+      if (entry.count > mergedCount) {
+        mergedCount = entry.count;
+      }
+    }
+  }
+  return { mergedCount, activeCameras, camKey };
+}
+
 async function ingestCvTelemetry(req, res, next) {
   try {
     if (!verifyCvSecret(req)) {
       return res.status(401).json({ error: "Invalid or missing CV secret." });
     }
 
-    const { tableCode, occupantCount } = req.body || {};
+    const { tableCode, occupantCount, cameraId } = req.body || {};
     const normalizedCode =
       typeof tableCode === "string" ? tableCode.trim() : "";
 

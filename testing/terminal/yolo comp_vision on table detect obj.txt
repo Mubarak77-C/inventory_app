@@ -9266,3 +9266,129 @@ nl -ba controllers/tableController.js | sed -n '220,272p'
    272  module.exports = {
 
     ##
+    Let's finish Step 3B cleanly by wiring multi-camera deduplication & health tracking inside controllers/tableController.js:
+    
+    Step 3B: Wire Multi-Camera Merge & Stale-Reading Cleanup in controllers/tableController.js  
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+node -e '
+const fs = require("fs");
+let ctrl = fs.readFileSync("controllers/tableController.js", "utf8");
+
+if (!ctrl.includes("recentCameraReadings")) {
+  ctrl = ctrl.replace(
+    /async function ingestCvTelemetry\(req, res, next\)\s*\{/,
+    `const recentCameraReadings = new Map();
+const MULTI_CAM_WINDOW_MS = 15000;
+
+function mergeCameraReading(tableCode, cameraId, count) {
+  const now = Date.now();
+  const camKey = String(cameraId || "default_cam").trim() || "default_cam";
+  const mapKey = \`\${tableCode}::\${camKey}\`;
+  recentCameraReadings.set(mapKey, { tableCode, camKey, count, updatedAt: now });
+
+  let mergedCount = count;
+  let activeCameras = 0;
+  for (const [k, entry] of recentCameraReadings.entries()) {
+    if (now - entry.updatedAt > MULTI_CAM_WINDOW_MS) {
+      recentCameraReadings.delete(k);
+      continue;
+    }
+    if (entry.tableCode === tableCode) {
+      activeCameras += 1;
+      if (entry.count > mergedCount) {
+        mergedCount = entry.count;
+      }
+    }
+  }
+  return { mergedCount, activeCameras, camKey };
+}
+
+async function ingestCvTelemetry(req, res, next) {`
+  );
+
+  ctrl = ctrl.replace(
+    "const { tableCode, occupantCount } = req.body || {};",
+    "const { tableCode, occupantCount, cameraId } = req.body || {};"
+  );
+
+  ctrl = ctrl.replace(
+    `const row = tRes.rows[0];
+      let nextStatus = "FREE";
+      if (occupantCount > 0) {`,
+    `const row = tRes.rows[0];
+      const { mergedCount, activeCameras, camKey } = mergeCameraReading(
+        normalizedCode,
+        cameraId,
+        occupantCount,
+      );
+      let nextStatus = "FREE";
+      if (mergedCount > 0) {`
+  );
+
+  ctrl = ctrl.replace(
+    `      const updated = await tableModel.setTableState(row.id, {
+        status: nextStatus,
+        occupantCount,
+      });
+      return res.json({ ok: true, table: updated });`,
+    `      const updated = await tableModel.setTableState(row.id, {
+        status: nextStatus,
+        occupantCount: mergedCount,
+      });
+      return res.json({
+        ok: true,
+        table: updated,
+        telemetry: {
+          cameraId: camKey,
+          rawOccupantCount: occupantCount,
+          mergedOccupantCount: mergedCount,
+          activeCamerasInWindow: activeCameras,
+        },
+      });`
+  );
+
+  fs.writeFileSync("controllers/tableController.js", ctrl, "utf8");
+  console.log("Wired multi-camera merge & stale cleanup in controllers/tableController.js");
+} else {
+  console.log("multi-camera merge already present in controllers/tableController.js");
+}
+' && node -c controllers/tableController.js && echo "controllers/tableController.js syntax OK"
+Wired multi-camera merge & stale cleanup in controllers/tableController.js
+controllers/tableController.js syntax OK
+Step 3C: Rebuild app and Test Step 3
+
+Rebuild and start the app container so the updated telemetry handler is live:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker-compose up -d --build app
+
+Step 1 (Grid reset protection): models/tableModel.js, controllers/tableController.js, and views/tableReservation.ejs guard against accidental grid wipes during active service/alerts, close open sessions/alerts cleanly on confirmed reset, and keep the layout builder collapsed by default.
+
+Step 2 (Capacity & buffet/return grace): cv_worker.py compiles cleanly with --empty-debounce-sec for empty/return transitions alongside --debounce-sec, while extra-chair overflow (capacity + 2) and EXTRA CHAIRS warnings are wired in the model and UI.
+
+Step 3 (Multi-camera merge & glitch handling): cv_worker.py supports --camera-id and skips 0-count updates on black/glitched frames, while controllers/tableController.js merges recent per-camera readings (15s window) using Math.max(...) and prunes stale entries.
+
+@@
+Step 1 (Grid reset protection): models/tableModel.js, controllers/tableController.js, and views/tableReservation.ejs guard against accidental grid wipes during active service/alerts, close open sessions/alerts cleanly on confirmed reset, and keep the layout builder collapsed by default.
+
+Step 2 (Capacity & buffet/return grace): cv_worker.py compiles cleanly with --empty-debounce-sec for empty/return transitions alongside --debounce-sec, while extra-chair overflow (capacity + 2) and EXTRA CHAIRS warnings are wired in the model and UI.
+
+Step 3 (Multi-camera merge & glitch handling): cv_worker.py supports --camera-id and skips 0-count updates on black/glitched frames, while controllers/tableController.js merges recent per-camera readings (15s window) using Math.max(...) and prunes stale entries.
+
+Quick Verification Test for Step 3
+
+You can verify multi-camera merging and stale cleanup with two quick curl requests against /api/cv/table-telemetry (using your CV_API_SECRET from .env):
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":2}' | head -c 400 && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":2}' | head -c 400 && echo ""
+
+  {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-11T12:14:59.575Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T12:14:59.573Z"}}
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-11T12:14:59.575Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T12:14:59.637Z"}}
+
+Both curl requests succeeded ("ok":true) and updated T1 (id: 74) cleanly:

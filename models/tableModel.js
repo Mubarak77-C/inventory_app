@@ -133,16 +133,12 @@ async function generateGridLayout({
 }
 
 async function ensureActiveAlert(client, tableId, alertType, message) {
-  const existing = await client.query(
-    `SELECT id FROM public.table_alerts WHERE table_id = $1 AND alert_type = $2 AND is_resolved = FALSE LIMIT 1`,
-    [tableId, alertType],
+  await client.query(
+    `INSERT INTO public.table_alerts (table_id, alert_type, message)
+     VALUES ($1, $2, $3)
+     ON CONFLICT DO NOTHING`,
+    [tableId, alertType, message],
   );
-  if (existing.rowCount === 0) {
-    await client.query(
-      `INSERT INTO public.table_alerts (table_id, alert_type, message) VALUES ($1, $2, $3)`,
-      [tableId, alertType, message],
-    );
-  }
 }
 
 async function resolveAlerts(client, tableId, alertTypes = []) {
@@ -177,14 +173,6 @@ async function setTableState(tableId, { status, occupantCount = 0 }) {
       : "FREE";
     const rawGuests = Math.max(1, Number(occupantCount) || 1);
     const maxAllowed = Number(table.capacity || 4) + 2;
-    if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
-      await client.query("ROLLBACK");
-      const err = new Error(
-        `${table.table_code} max capacity is ${table.capacity} (+2 extra chairs = ${maxAllowed}). Merge an adjacent table for ${rawGuests} guests.`,
-      );
-      err.statusCode = 400;
-      throw err;
-    }
     const guests = nextStatus === "OCCUPIED" ? rawGuests : 0;
 
     if (nextStatus === "OCCUPIED") {
@@ -233,6 +221,17 @@ async function setTableState(tableId, { status, occupantCount = 0 }) {
         );
       }
       await resolveAlerts(client, tableId, ["NEEDS_CLEANING"]);
+
+      if (guests > maxAllowed) {
+        await ensureActiveAlert(
+          client,
+          tableId,
+          "MAX_CAPACITY_EXCEEDED",
+          `${table.table_code}: ${guests} guests detected. Maximum allowed capacity is ${maxAllowed} (${table.capacity} regular + 2 extra). Exceeded by ${guests - maxAllowed}.`,
+        );
+      } else {
+        await resolveAlerts(client, tableId, ["MAX_CAPACITY_EXCEEDED"]);
+      }
     } else if (nextStatus === "NEEDS_CLEANING") {
       const cleaningSince =
         table.status === "NEEDS_CLEANING" && table.needs_cleaning_since

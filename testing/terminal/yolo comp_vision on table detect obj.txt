@@ -10923,3 +10923,450 @@ What to Do Next
     Check Browser & UI Flow on /tableReservation: Log in through the browser UI and confirm that seating, extra-chair badges, alerts, and cleaning buttons update and render cleanly.
 
     Audit Remaining Routes & Git Hygiene: Double-check any other routes/views/role checks in the project and review your git status / git diff (making sure no temporary test files or secrets are left behind).
+
+    ##now back chatgpt confirmation with db smooth 
+    No, you don't need to send the camera/CURL test file for the current capacity-alert change. The two outputs you shared are enough to identify the next steps.
+
+Your database currently allows only these alert types:
+- UNSERVED_5MIN
+- NEEDS_CLEANING
+So if our code tries to insert MAX_CAPACITY_EXCEEDED, PostgreSQL will reject it.
+What your ensureActiveAlert() tells us
+Your function first checks whether an unresolved alert exists, then inserts one if it doesn't. That's reasonable, but two simultaneous requests could both pass the check and attempt an insert. Your unique index protects against duplicates, so we'll make the insert handle that safely using ON CONFLICT DO NOTHING.
+
+ALTER TABLE public.table_alerts
+DROP CONSTRAINT table_alerts_alert_type_check;
+
+ALTER TABLE public.table_alerts
+ADD CONSTRAINT table_alerts_alert_type_check
+CHECK (
+    alert_type IN (
+        'UNSERVED_5MIN',
+        'NEEDS_CLEANING',
+        'MAX_CAPACITY_EXCEEDED'
+    )
+);
+ALTER TABLE
+ALTER TABLE
+This allows the new alert type; it does not yet change your application behaviour.
+
+Our intended behaviour remains:
+- Capacity 4, extra allowance 2 → maximum 6.
+- 5 or 6 guests → table remains OCCUPIED, no capacity alert.
+- 7 guests → table remains OCCUPIED, an alert reports that capacity is exceeded by 1.
+- When the count drops back to 6 or fewer → resolve the capacity alert.
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app
+
+sed -n '135,290p' models/tableModel.js
+async function ensureActiveAlert(client, tableId, alertType, message) {
+  const existing = await client.query(
+    `SELECT id FROM public.table_alerts WHERE table_id = $1 AND alert_type = $2 AND is_resolved = FALSE LIMIT 1`,
+    [tableId, alertType],
+  );
+  if (existing.rowCount === 0) {
+    await client.query(
+      `INSERT INTO public.table_alerts (table_id, alert_type, message) VALUES ($1, $2, $3)`,
+      [tableId, alertType, message],
+    );
+  }
+}
+
+async function resolveAlerts(client, tableId, alertTypes = []) {
+  if (alertTypes.length === 0) {
+    await client.query(
+      `UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = NOW() WHERE table_id = $1 AND is_resolved = FALSE`,
+      [tableId],
+    );
+  } else {
+    await client.query(
+      `UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = NOW() WHERE table_id = $1 AND alert_type = ANY($2::text[]) AND is_resolved = FALSE`,
+      [tableId, alertTypes],
+    );
+  }
+}
+
+async function setTableState(tableId, { status, occupantCount = 0 }) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const curRes = await client.query(
+      `SELECT * FROM public.floor_tables WHERE id = $1 FOR UPDATE`,
+      [tableId],
+    );
+    if (curRes.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    const table = curRes.rows[0];
+    const nextStatus = ["FREE", "OCCUPIED", "NEEDS_CLEANING"].includes(status)
+      ? status
+      : "FREE";
+    const rawGuests = Math.max(1, Number(occupantCount) || 1);
+    const maxAllowed = Number(table.capacity || 4) + 2;
+    if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
+      await client.query("ROLLBACK");
+      const err = new Error(
+        `${table.table_code} max capacity is ${table.capacity} (+2 extra chairs = ${maxAllowed}). Merge an adjacent table for ${rawGuests} guests.`,
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+    const guests = nextStatus === "OCCUPIED" ? rawGuests : 0;
+
+    if (nextStatus === "OCCUPIED") {
+      const seatedAt =
+        table.status === "OCCUPIED" && table.seated_at
+          ? table.seated_at
+          : new Date();
+      const ackAt =
+        table.status === "OCCUPIED" ? table.waiter_acknowledged_at : null;
+
+      await client.query(
+        `
+      UPDATE public.floor_tables
+      SET status = 'OCCUPIED',
+          occupant_count = $2,
+          seated_at = $3,
+          waiter_acknowledged_at = $4,
+          needs_cleaning_since = NULL,
+          updated_at = NOW()
+      WHERE id = $1
+    `,
+        [tableId, guests, seatedAt, ackAt],
+      );
+
+      const openSessionRes = await client.query(
+        "SELECT id FROM public.table_occupancy_sessions WHERE table_id = $1 AND ended_at IS NULL LIMIT 1",
+        [tableId],
+      );
+
+      if (table.status !== "OCCUPIED" && openSessionRes.rowCount === 0) {
+        await client.query(
+          `
+        INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)
+        VALUES ($1, $2, $3)
+      `,
+          [tableId, seatedAt, guests],
+        );
+      } else {
+        await client.query(
+          `
+        UPDATE public.table_occupancy_sessions
+        SET peak_guests = GREATEST(peak_guests, $2)
+        WHERE table_id = $1 AND ended_at IS NULL
+      `,
+          [tableId, guests],
+        );
+      }
+      await resolveAlerts(client, tableId, ["NEEDS_CLEANING"]);
+    } else if (nextStatus === "NEEDS_CLEANING") {
+      const cleaningSince =
+        table.status === "NEEDS_CLEANING" && table.needs_cleaning_since
+          ? table.needs_cleaning_since
+          : new Date();
+
+      await client.query(
+        `
+      UPDATE public.floor_tables
+      SET status = 'NEEDS_CLEANING',
+          occupant_count = 0,
+          needs_cleaning_since = $2,
+          updated_at = NOW()
+      WHERE id = $1
+    `,
+        [tableId, cleaningSince],
+      );
+
+      if (table.status === "OCCUPIED" && table.seated_at) {
+        await client.query(
+          `
+        UPDATE public.table_occupancy_sessions
+        SET ended_at = NOW(),
+            duration_seconds = GREATEST(1, EXTRACT(EPOCH FROM (NOW() - started_at)))::int
+        WHERE table_id = $1 AND ended_at IS NULL
+      `,
+          [tableId],
+        );
+      }
+
+      await ensureActiveAlert(
+        client,
+        tableId,
+        "NEEDS_CLEANING",
+        `${table.table_code} is empty and needs cleaning before next guests.`,
+      );
+    } else {
+      await client.query(
+        `
+      UPDATE public.floor_tables
+      SET status = 'FREE',
+          occupant_count = 0,
+          seated_at = NULL,
+          waiter_acknowledged_at = NULL,
+          needs_cleaning_since = NULL,
+          updated_at = NOW()
+      WHERE id = $1
+    `,
+        [tableId],
+      );
+
+      await client.query(
+        `
+      UPDATE public.table_occupancy_sessions
+      SET ended_at = COALESCE(ended_at, NOW()),
+      Then we'll make three targeted changes:
+1. Keep the table OCCUPIED even when guests exceed the allowed capacity.
+2. Create one MAX_CAPACITY_EXCEEDED alert.
+3. Automatically resolve that alert when the guest count returns within the allowed limit.
+
+ sed -n '220,340p' models/tableModel.js
+        INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests)
+        VALUES ($1, $2, $3)
+      `,
+          [tableId, seatedAt, guests],
+        );
+      } else {
+        await client.query(
+          `
+        UPDATE public.table_occupancy_sessions
+        SET peak_guests = GREATEST(peak_guests, $2)
+        WHERE table_id = $1 AND ended_at IS NULL
+      `,
+          [tableId, guests],
+        );
+      }
+      await resolveAlerts(client, tableId, ["NEEDS_CLEANING"]);
+    } else if (nextStatus === "NEEDS_CLEANING") {
+      const cleaningSince =
+        table.status === "NEEDS_CLEANING" && table.needs_cleaning_since
+          ? table.needs_cleaning_since
+          : new Date();
+
+      await client.query(
+        `
+      UPDATE public.floor_tables
+      SET status = 'NEEDS_CLEANING',
+          occupant_count = 0,
+          needs_cleaning_since = $2,
+          updated_at = NOW()
+      WHERE id = $1
+    `,
+        [tableId, cleaningSince],
+      );
+
+      if (table.status === "OCCUPIED" && table.seated_at) {
+        await client.query(
+          `
+        UPDATE public.table_occupancy_sessions
+        SET ended_at = NOW(),
+            duration_seconds = GREATEST(1, EXTRACT(EPOCH FROM (NOW() - started_at)))::int
+        WHERE table_id = $1 AND ended_at IS NULL
+      `,
+          [tableId],
+        );
+      }
+
+      await ensureActiveAlert(
+        client,
+        tableId,
+        "NEEDS_CLEANING",
+        `${table.table_code} is empty and needs cleaning before next guests.`,
+      );
+    } else {
+      await client.query(
+        `
+      UPDATE public.floor_tables
+      SET status = 'FREE',
+          occupant_count = 0,
+          seated_at = NULL,
+          waiter_acknowledged_at = NULL,
+          needs_cleaning_since = NULL,
+          updated_at = NOW()
+      WHERE id = $1
+    `,
+        [tableId],
+      );
+
+      await client.query(
+        `
+      UPDATE public.table_occupancy_sessions
+      SET ended_at = COALESCE(ended_at, NOW()),
+          duration_seconds = COALESCE(duration_seconds, GREATEST(1, EXTRACT(EPOCH FROM (NOW() - started_at)))::int),
+          cleaned_at = NOW()
+      WHERE table_id = $1 AND (ended_at IS NULL OR cleaned_at IS NULL)
+    `,
+        [tableId],
+      );
+
+      await resolveAlerts(client, tableId);
+    }
+
+    await client.query("COMMIT");
+    const updated = await pool.query(
+      `SELECT * FROM public.floor_tables WHERE id = $1`,
+      [tableId],
+    );
+    return updated.rows[0];
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+async function acknowledgeTable(tableId, action) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const res = await client.query(
+      `SELECT * FROM public.floor_tables WHERE id = $1 FOR UPDATE`,
+      [tableId],
+    );
+    if (res.rowCount === 0) {
+      await client.query("ROLLBACK");
+      return null;
+    }
+    const table = res.rows[0];
+
+    if (action === "serve") {
+      await client.query(
+        `UPDATE public.floor_tables SET waiter_acknowledged_at = NOW(), updated_at = NOW() WHERE id = $1`,
+        [tableId],
+      );
+      await client.query(
+        `UPDATE public.table_occupancy_sessions SET waiter_served_at = COALESCE(waiter_served_at, NOW()) WHERE table_id = $1 AND ended_at IS NULL`,
+        [tableId],
+      );
+      await resolveAlerts(client, tableId, ["UNSERVED_5MIN"]);
+    } else if (action === "clean" || action === "free") {
+      await client.query("COMMIT");
+
+      ##
+      Back up the file first
+      cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app
+
+cp models/tableModel.js models/tableModel.js.backup
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app
+
+cp models/tableModel.js models/tableModel.js.backup
+ 
+ 2. Make ensureActiveAlert() concurrency-safe
+Find the existing ensureActiveAlert() function and replace it entirely with:
+async function ensureActiveAlert(client, tableId, alertType, message) {
+  await client.query(
+    `INSERT INTO public.table_alerts (table_id, alert_type, message)
+     VALUES ($1, $2, $3)
+     ON CONFLICT DO NOTHING`,
+    [tableId, alertType, message],
+  );
+}
+}
+bash: syntax error near unexpected token `('
+bash: syntax error near unexpected token `('
+bash: command substitution: line 1: syntax error near unexpected token `('
+bash: command substitution: line 1: `INSERT INTO public.table_alerts (table_id, alert_type, message)'
+,: command not found
+[tableId,: command not found
+bash: syntax error near unexpected token `)'
+bash: syntax error near unexpected token `}'
+
+3. Remove the capacity rejection
+Inside setTableState(), find and remove this entire block:
+if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
+  await client.query("ROLLBACK");
+  const err = new Error(
+    `${table.table_code} max capacity is ${table.capacity} (+2 extra chairs = ${maxAllowed}). Merge an adjacent table for ${rawGuests} guests.`,
+  );
+  err.statusCode = 400;
+  throw err;
+}
+bash: syntax error near unexpected token `{'
+bash: syntax error near unexpected token `('
+bash: syntax error near unexpected token `('
+bash: command substitution: line 1: syntax error near unexpected token `('
+bash: command substitution: line 1: `${table.table_code} max capacity is ${table.capacity} (+2 extra chairs = ${maxAllowed}).Merge an adjacent table for ${rawGuests} guests.'
+,: command not found
+bash: syntax error near unexpected token `)'
+err.statusCode: command not found
+throw: command not found
+bash: syntax error near unexpected token `}'
+
+pasted JavaScript code directly into Ubuntu Bash. Bash doesn't understand JavaScript syntax, so it returned those errors.
+
+Step 1 — Run this automated edit
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app
+
+python3 - <<'PY'
+from pathlib import Path
+
+path = Path("models/tableModel.js")
+content = path.read_text()
+
+old_alert = '''async function ensureActiveAlert(client, tableId, alertType, message) {
+  const existing = await client.query(
+    `SELECT id FROM public.table_alerts WHERE table_id = $1 AND alert_type = $2 AND is_resolved = FALSE LIMIT 1`,
+    [tableId, alertType],
+  );
+  if (existing.rowCount === 0) {
+    await client.query(
+      `INSERT INTO public.table_alerts (table_id, alert_type, message) VALUES ($1, $2, $3)`,
+      [tableId, alertType, message],
+    );
+  }
+}'''
+
+new_alert = '''async function ensureActiveAlert(client, tableId, alertType, message) {
+  await client.query(
+    `INSERT INTO public.table_alerts (table_id, alert_type, message)
+     VALUES ($1, $2, $3)
+     ON CONFLICT DO NOTHING`,
+    [tableId, alertType, message],
+  );
+}'''
+
+old_rejection = '''    if (nextStatus === "OCCUPIED" && rawGuests > maxAllowed) {
+      await client.query("ROLLBACK");
+      const err = new Error(
+        `${table.table_code} max capacity is ${table.capacity} (+2 extra chairs = ${maxAllowed}). Merge an adjacent table for ${rawGuests} guests.`,
+      );
+      err.statusCode = 400;
+      throw err;
+    }
+'''
+
+new_alert_logic = '''      await resolveAlerts(client, tableId, ["NEEDS_CLEANING"]);
+
+      if (guests > maxAllowed) {
+        await ensureActiveAlert(
+          client,
+          tableId,
+          "MAX_CAPACITY_EXCEEDED",
+          `${table.table_code}: ${guests} guests detected. Maximum allowed capacity is ${maxAllowed} (${table.capacity} regular + 2 extra). Exceeded by ${guests - maxAllowed}.`,
+        );
+      } else {
+        await resolveAlerts(client, tableId, ["MAX_CAPACITY_EXCEEDED"]);
+      }'''
+
+old_resolve_line = '      await resolveAlerts(client, tableId, ["NEEDS_CLEANING"]);'
+
+checks = [
+    (old_alert, "ensureActiveAlert function"),
+    (old_rejection, "capacity rejection block"),
+    (old_resolve_line, "capacity alert insertion point"),
+]
+
+for old, label in checks:
+    count = content.count(old)
+    if count != 1:
+        raise SystemExit(f"STOP: Expected exactly one {label}, found {count}. No changes written.")
+
+content = content.replace(old_alert, new_alert, 1)
+content = content.replace(old_rejection, "", 1)
+content = content.replace(old_resolve_line, new_alert_logic, 1)
+
+path.write_text(content)
+print("SUCCESS: All three targeted edits applied.")
+PY

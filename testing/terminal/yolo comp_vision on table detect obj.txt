@@ -13408,3 +13408,49 @@ docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_
 
     
 Your browser UI and floor_tables (74–78) are both showing all 5 tables as FREE right now.
+
+step2: Stale / Long-Running Session Guardrail
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT id, table_code, status, occupant_count, seated_at FROM public.floor_tables ORDER BY id;" \
+  -c "SELECT id, table_id, started_at, ended_at FROM public.table_occupancy_sessions WHERE ended_at IS NULL;"' && \
+grep -n -C 8 -E "STALE|MAX_SESSION|evaluateTimersAndAlerts" models/tableModel.js controllers/tableController.js
+
+Your live database already shows 0 rows in table_occupancy_sessions WHERE ended_at IS NULL and T1–T5 all at FREE (occupant_count = 0), while models/tableModel.js (lines 6–7 and 357–382) and controllers/tableController.js (lines 4–5 and 174–190) already implement MAX_SESSION_MINUTES (default 240 min) and STALE_SESSION_MINUTES (default 30 min).
+
+Step 2 (#2 Verification): Test Stale Session Expiry Directly in PostgreSQL & Restore Clean State
+
+Let's test this cleanly right now without changing .env permanently: backdate a test session on T1 (id = 74) to 45 minutes ago (> 30 min default STALE_SESSION_MINUTES), trigger evaluateTimersAndAlerts() via /tableReservation (or inspect what happens), and then reset T1 back to FREE:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.floor_tables SET status = '\''OCCUPIED'\'', occupant_count = 2, seated_at = NOW() - INTERVAL '\''45 minutes'\'', updated_at = NOW() - INTERVAL '\''45 minutes'\'' WHERE id = 74;" \
+  -c "INSERT INTO public.table_occupancy_sessions (table_id, started_at, peak_guests) VALUES (74, NOW() - INTERVAL '\''45 minutes'\'', 2) RETURNING id, table_id, started_at, ended_at;"' && \
+curl -s -o /dev/null -w "HTTP %{http_code}\n" http://localhost:3000/tableReservation && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT id, table_code, status, occupant_count, seated_at FROM public.floor_tables WHERE id = 74;" \
+  -c "SELECT id, table_id, started_at, ended_at, duration_seconds FROM public.table_occupancy_sessions WHERE table_id = 74 ORDER BY id DESC LIMIT 2;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, seated_at = NULL, needs_cleaning_since = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74;" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = COALESCE(ended_at, NOW()), duration_seconds = COALESCE(duration_seconds, GREATEST(1, EXTRACT(EPOCH FROM (NOW() - started_at))::int)) WHERE table_id = 74 AND ended_at IS NULL;"'
+
+  UPDATE 1
+ id  | table_id |          started_at          | ended_at 
+-----+----------+------------------------------+----------
+ 120 |       74 | 2026-12-12 09:57:47.42451+00 | 
+(1 row)
+
+INSERT 0 1
+HTTP 302
+ id | table_code |  status  | occupant_count |           seated_at           
+----+------------+----------+----------------+-------------------------------
+ 74 | T1         | OCCUPIED |              2 | 2026-12-12 09:57:47.421392+00
+(1 row)
+
+ id  | table_id |          started_at          |           ended_at            | duration_seconds 
+-----+----------+------------------------------+-------------------------------+------------------
+ 120 |       74 | 2026-12-12 09:57:47.42451+00 |                               |                 
+ 119 |       74 | 2026-12-12 10:32:36.826+00   | 2026-12-12 10:36:49.525742+00 |              253
+(2 rows)
+
+UPDATE 1
+UPDATE 1
+

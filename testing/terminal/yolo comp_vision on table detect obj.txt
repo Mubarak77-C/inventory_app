@@ -13347,3 +13347,64 @@ Here is the step-by-step look at what we have built and tested across your **Tab
 4. **Audit `git status` & `git diff` + Reset DB Baseline:** Check modified files (`views/tableReservation.ejs`, `cv_worker.py`, `controllers/tableController.js`, `models/tableModel.js`), clean up any unwanted temp changes, and leave `T1`–`T5` in a clean `FREE` state.
 
 Would you like to walk through **#1 (interactive browser UI actions on `/tableReservation`)** and **#4 (DB reset + `git status`/`diff` check)** next?
+
+##
+1 .Test Interactive Browser Flow on /tableReservation
+Open the Page: Go to http://localhost:3000/tableReservation in your browser (sign in first if prompted).
+
+Test Seating & Overflow Badge:
+
+    Pick a FREE table (for example T1), enter 3 guests (or capacity + 1 / capacity + 2 to test the extra-chairs badge if capacity is smaller), and click Seat.
+
+    Check: The card turns OCCUPIED (red), shows the guest count and seated timer, and opens a session in table_occupancy_sessions.
+
+Test Waiter Service Acknowledgment (serve):
+
+    On that OCCUPIED table card, click Acknowledge Waiter Service.
+
+    Check: The button disappears/updates (waiter_acknowledged_at populated on the table and waiter_served_at populated on the active session).
+
+Test Departure (NEEDS_CLEANING) & Cleaning Acknowledgment (clean):
+
+    Click Empty / Clean on the card -> confirm it turns NEEDS_CLEANING (amber), closes the active session with ended_at & duration_seconds, and creates an unresolved NEEDS_CLEANING alert.
+
+    Click Mark Cleaned (on the alert banner) -> confirm the alert clears and the table returns to FREE (occupant_count = 0, cleaned_at set on the session).
+
+Reload & Verify Persistence in PostgreSQL:
+
+    Refresh /tableReservation in the browser to confirm the page stays clean and renders without errors, then run this quick read check:
+    
+    cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT id, table_code, status, occupant_count, seated_at, needs_cleaning_since, waiter_acknowledged_at FROM public.floor_tables WHERE id BETWEEN 74 AND 78 ORDER BY id;" \
+  -c "SELECT id, table_id, started_at, ended_at, duration_seconds, peak_guests, waiter_served_at, cleaned_at FROM public.table_occupancy_sessions WHERE table_id BETWEEN 74 AND 78 ORDER BY id DESC LIMIT 5;" \
+  -c "SELECT id, table_id, alert_type, is_resolved, created_at, resolved_at FROM public.table_alerts WHERE table_id BETWEEN 74 AND 78 ORDER BY id DESC LIMIT 5;"'
+  id | table_code | status | occupant_count | seated_at | needs_cleaning_since | waiter_acknowledged_at 
+----+------------+--------+----------------+-----------+----------------------+------------------------
+ 74 | T1         | FREE   |              0 |           |                      | 
+ 75 | T2         | FREE   |              0 |           |                      | 
+ 76 | T3         | FREE   |              0 |           |                      | 
+ 77 | T4         | FREE   |              0 |           |                      | 
+ 78 | T5         | FREE   |              0 |           |                      | 
+(5 rows)
+
+ id  | table_id |         started_at         |           ended_at            | duration_seconds | peak_guests | waiter_served_at |          cleaned_at          
+-----+----------+----------------------------+-------------------------------+------------------+-------------+------------------+------------------------------
+ 118 |       75 | 2026-12-12 10:02:46.007+00 | 2026-12-12 10:04:30.96461+00  |              105 |           1 |                  | 2026-12-12 10:08:18.14247+00
+ 117 |       78 | 2026-12-12 10:02:05.035+00 | 2026-12-12 10:02:36.428467+00 |               31 |           1 |                  | 2026-12-12 10:08:18.14247+00
+ 116 |       76 | 2026-12-12 10:01:44.352+00 | 2026-12-12 10:08:18.14247+00  |              394 |           1 |                  | 2026-12-12 10:08:18.14247+00
+ 115 |       75 | 2026-12-12 10:01:44.23+00  | 2026-12-12 10:02:07.442436+00 |               23 |           1 |                  | 2026-12-12 10:08:18.14247+00
+ 114 |       75 | 2026-12-12 09:56:52.761+00 | 2026-12-12 09:58:49.86177+00  |              117 |           1 |                  | 2026-12-12 09:58:49.86177+00
+(5 rows)
+
+ id  | table_id |   alert_type   | is_resolved |          created_at           |          resolved_at          
+-----+----------+----------------+-------------+-------------------------------+-------------------------------
+ 102 |       75 | NEEDS_CLEANING | t           | 2026-12-12 10:04:30.96461+00  | 2026-12-12 10:08:18.145516+00
+ 101 |       78 | NEEDS_CLEANING | t           | 2026-12-12 10:02:36.428467+00 | 2026-12-12 10:08:18.145516+00
+ 100 |       75 | NEEDS_CLEANING | t           | 2026-12-12 10:02:07.442436+00 | 2026-12-12 10:02:46.006118+00
+  99 |       78 | NEEDS_CLEANING | t           | 2026-12-12 09:56:41.941295+00 | 2026-12-12 09:58:49.86489+00
+  98 |       75 | NEEDS_CLEANING | t           | 2026-12-12 09:55:52.699875+00 | 2026-12-12 09:56:52.760131+00
+(5 rows)
+
+    
+Your browser UI and floor_tables (74–78) are both showing all 5 tables as FREE right now.

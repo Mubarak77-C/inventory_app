@@ -12236,3 +12236,362 @@ HTTP Status: 200
 Sending occupantCount=6
 {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":6,"seated_at":"2026-12-11T17:53:18.389Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-11T17:53:22.532Z"},"telemetry":{"cameraId":"test-camera-capacity","rawOccupantCount":6,"mergedOccupantCount":6,"activeCamerasInWindow":1}}
 HTTP Status: 200
+
+##
+run cv_worker.py against a video clip and POST real camera detections (--camera-id) to POST /api/cv/table-telemetry, followed by a DB check and reset back to FREE so T1 (id: 74) is left clean.
+1. Run cv_worker.py with --post & --camera-id
+
+First check which video files exist in temp/ or /tmp (or swap --source to your clip path), then run cv_worker.py with --post:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+ls -lh temp/*.mp4 /tmp/*.mp4 2>/dev/null || true
+-rw-rw-r-- 1 ubuntu ubuntu 5.0M Dec  7 03:07  temp/clip1_empty_tables_top.mp4
+-rw-rw-r-- 1 ubuntu ubuntu 4.6M Dec  7 03:07  temp/clip2_one_table_seated.mp4
+-rw-rw-r-- 1 ubuntu ubuntu 5.2M Dec  7 03:07  temp/clip4_one_table_8_seated.mp4
+-rw-rw-r-- 1 ubuntu ubuntu 8.8M Dec  7 03:07  temp/clip5_two_tables_waiter_serve.mp4
+-rw-rw-r-- 1 ubuntu ubuntu 3.1M Dec  7 03:07  temp/clip6_top_4tables_seated_3s.mp4
+-rw-rw-r-- 1 ubuntu ubuntu  12M Dec  7 03:07  temp/clip7_t1_2seated_t2_arrival.mp4
+-rw-rw-r-- 1 ubuntu ubuntu 4.6M Dec  9 17:51  temp/clip8_t3_departure.mp4
+-rw-rw-r-- 1 ubuntu ubuntu  15M Dec  7 03:07  temp/clip_complex_timelapse_tables.mp4
+-rw-rw-r-- 1 ubuntu ubuntu 3.6M Dec  5 22:28  temp/mall_foodcourt_top.mp4
+-rw-rw-r-- 1 ubuntu ubuntu 1.1M Dec  5 22:26  temp/restaurant_wide.mp4
+
+Once you pick a clip (for example temp/clip8_t3_departure.mp4 or /tmp/test_floor.mp4), run:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py \
+  --source temp/clip8_t3_departure.mp4 \
+  --camera-id cam_north \
+  --fps 2.5 \
+  --imgsz 416 \
+  --conf 0.45 \
+  --debounce-sec 1.5 \
+  --post
+  usage: cv_worker.py [-h] --source SOURCE [--api-url API_URL] [--secret SECRET] [--model MODEL] [--fps FPS] [--imgsz IMGSZ]
+                    [--conf CONF] [--camera-id CAMERA_ID] [--debounce-sec DEBOUNCE_SEC]
+                    [--empty-debounce-sec EMPTY_DEBOUNCE_SEC] [--loop]
+cv_worker.py: error: unrecognized arguments: --post
+
+2. Inspect Database State & Reset T1 (id: 74) Afterwards
+
+Check floor_tables, open sessions, and unresolved NEEDS_CLEANING alerts, then reset T1 back to FREE (occupant_count = 0) so your test tables stay clean:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT id, table_code, status, occupant_count, seated_at, needs_cleaning_since FROM public.floor_tables WHERE id = 74;" \
+  -c "SELECT id, table_id, alert_type, is_resolved, created_at FROM public.table_alerts WHERE table_id = 74 AND is_resolved = FALSE ORDER BY id DESC;" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = COALESCE(ended_at, NOW()), duration_seconds = COALESCE(duration_seconds, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)), cleaned_at = COALESCE(cleaned_at, NOW()) WHERE table_id = 74 AND (ended_at IS NULL OR cleaned_at IS NULL);" \
+  -c "UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = COALESCE(resolved_at, NOW()) WHERE table_id = 74 AND is_resolved = FALSE;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+
+ id | table_code |  status  | occupant_count |         seated_at          | needs_cleaning_since 
+----+------------+----------+----------------+----------------------------+----------------------
+ 74 | T1         | OCCUPIED |              6 | 2026-12-11 17:53:18.389+00 | 
+(1 row)
+
+ id | table_id | alert_type | is_resolved | created_at 
+----+----------+------------+-------------+------------
+(0 rows)
+
+UPDATE 1
+UPDATE 0
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1
+
+cv_worker.py rejected --post because posting telemetry is built-in whenever CV_API_SECRET (or --secret) is set—there is no --post flag in your script's argument parser. Meanwhile, the cleanup query ran right after and reset T1 (id: 74) back to FREE (occupant_count: 0).
+Run cv_worker.py Without --post
+
+Run cv_worker.py directly with your clip (such as temp/clip8_t3_departure.mp4 or temp/clip7_t1_2seated_t2_arrival.mp4) and --camera-id, then reset T1 afterward:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py \
+  --source temp/clip8_t3_departure.mp4 \
+  --camera-id cam_north \
+  --fps 2.5 \
+  --imgsz 416 \
+  --conf 0.45 \
+  --debounce-sec 1.5
+  Streaming from temp/clip8_t3_departure.mp4 at ~2.5 FPS (imgsz=416)...
+[SENT] T3 -> 1 people (200)
+[SENT] T1 -> 0 people (200)
+[SENT] T5 -> 0 people (200)
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[SENT] T2 -> 1 people (200)
+[SENT] T4 -> 0 people (200)
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[SENT] T2 -> 0 people (200)
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[SENT] T5 -> 1 people (200)
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[SENT] T5 -> 0 people (200)
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[SENT] T2 -> 1 people (200)
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+[ERR] T6 -> 404: {"error":"Table not found."}
+
+Once it finishes streaming the clip, check floor_tables and reset T1 (id: 74) back to FREE:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT id, table_code, status, occupant_count, seated_at, needs_cleaning_since FROM public.floor_tables WHERE id = 74;" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = COALESCE(ended_at, NOW()), duration_seconds = COALESCE(duration_seconds, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)), cleaned_at = COALESCE(cleaned_at, NOW()) WHERE table_id = 74 AND (ended_at IS NULL OR cleaned_at IS NULL);" \
+  -c "UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = COALESCE(resolved_at, NOW()) WHERE table_id = 74 AND is_resolved = FALSE;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id = 74 RETURNING id, table_code, status, occupant_count;"'
+   id | table_code | status | occupant_count | seated_at | needs_cleaning_since 
+----+------------+--------+----------------+-----------+----------------------
+ 74 | T1         | FREE   |              0 |           | 
+(1 row)
+
+UPDATE 0
+UPDATE 0
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 74 | T1         | FREE   |              0
+(1 row)
+
+UPDATE 1
+Running cv_worker.py against temp/clip8_t3_departure.mp4 worked live against /api/cv/table-telemetry and revealed two concrete things to address:
+1. What Just Happened in cv_worker.py
+
+    Successful 200 Updates (T1, T2, T3, T5): cv_worker.py sent live telemetry updates with 200 responses—including T3 -> 1 people, T1 -> 0 people, T5 -> 0 people (then 1, then 0), and T2 -> 1 people (then 0).
+
+    Repeated 404 on T6: T6 is defined in cv_worker.py's default zones dictionary (T1–T6), so cv_worker.py keeps posting updates for T6, while public.floor_tables in PostgreSQL only has rows for T1–T5 (id 74–78), causing ingestCvTelemetry to return 404: {"error":"Table not found."} on every send for T6.
+
+    Reset Completed: T1 (id: 74) is back to FREE (occupant_count = 0) with no open sessions or unresolved alerts.
+
+2. Two Quick Fixes to Make cv_worker.py Runs Clean & Noise-Free
+
+    Align zones in cv_worker.py with Your Actual Floor Tables (T1–T5): Remove or comment out "T6" (or match the exact table_codes present in public.floor_tables) so the worker doesn't spam 404s on a non-existent table.
+
+    Optional — Suppress Duplicate/Error Spam on 404: If a table isn't in floor_tables yet, cv_worker.py currently retries every debounce interval; skipping or logging once per table on 404 keeps terminal output readable during clip runs.

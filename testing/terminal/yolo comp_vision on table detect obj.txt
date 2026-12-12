@@ -12595,3 +12595,369 @@ Running cv_worker.py against temp/clip8_t3_departure.mp4 worked live against /ap
     Align zones in cv_worker.py with Your Actual Floor Tables (T1–T5): Remove or comment out "T6" (or match the exact table_codes present in public.floor_tables) so the worker doesn't spam 404s on a non-existent table.
 
     Optional — Suppress Duplicate/Error Spam on 404: If a table isn't in floor_tables yet, cv_worker.py currently retries every debounce interval; skipping or logging once per table on 404 keeps terminal output readable during clip runs.
+
+    ###
+Step 1: Inspect cv_worker.py & Current floor_tables Rows
+
+Before editing anything (and so we match your exact code without guessing), let's view cv_worker.py and see which table_codes currently exist in PostgreSQL:
+Bash
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba cv_worker.py && \
+echo "=== floor_tables ===" && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT id, table_code, display_name, status, occupant_count FROM public.floor_tables ORDER BY id;"'
+
+ 1  import argparse
+     2  import os
+     3  import time
+     4  import cv2
+     5  import requests
+     6  from ultralytics import YOLO
+     7
+     8
+     9  def count_people_in_zone(boxes_xyxy, frame_w, frame_h, zone):
+    10      zx1 = zone["x"] * frame_w
+    11      zy1 = zone["y"] * frame_h
+    12      zx2 = (zone["x"] + zone["w"]) * frame_w
+    13      zy2 = (zone["y"] + zone["h"]) * frame_h
+    14
+    15      count = 0
+    16      for box in boxes_xyxy:
+    17          x1, y1, x2, y2 = box
+    18          cx = (x1 + x2) / 2.0
+    19          cy = (y1 + y2) / 2.0
+    20          if zx1 <= cx <= zx2 and zy1 <= cy <= zy2:
+    21              count += 1
+    22      return count
+    23
+    24
+    25  def main():
+    26      parser = argparse.ArgumentParser(description="Low-RAM YOLO Table Occupancy Worker")
+    27      parser.add_argument("--source", required=True, help="Video file path, stream URL, or webcam index like 0")
+    28      parser.add_argument("--api-url", default="http://localhost:3000/api/cv/table-telemetry")
+    29      parser.add_argument("--secret", default=os.getenv("CV_API_SECRET", ""))
+    30      parser.add_argument("--model", default="yolov8n.pt")
+    31      parser.add_argument("--fps", type=float, default=2.5)
+    32      parser.add_argument("--imgsz", type=int, default=416)
+    33      parser.add_argument("--conf", type=float, default=0.45)
+    34      parser.add_argument("--camera-id", default="cam_1", help="Camera identifier for multi-camera telemetry merging")
+    35      parser.add_argument("--debounce-sec", type=float, default=3.0, help="Debounce seconds for occupied/count changes")
+    36      parser.add_argument("--empty-debounce-sec", type=float, default=15.0, help="Grace seconds before confirming table is empty (buffet/restroom return)")
+    37      parser.add_argument("--loop", action="store_true", help="Loop video file continuously for testing")
+    38      args = parser.parse_args()
+    39
+    40      if not args.secret:
+    41          raise SystemExit("Missing CV_API_SECRET. Set in .env/environment or pass --secret.")
+    42
+    43      src = int(args.source) if args.source.isdigit() else args.source
+    44      model = YOLO(args.model)
+    45
+    46      zones = {
+    47          "T1": {"x": 0.02, "y": 0.05, "w": 0.30, "h": 0.42},
+    48          "T2": {"x": 0.35, "y": 0.05, "w": 0.30, "h": 0.42},
+    49          "T3": {"x": 0.68, "y": 0.05, "w": 0.30, "h": 0.42},
+    50          "T4": {"x": 0.02, "y": 0.52, "w": 0.30, "h": 0.42},
+    51          "T5": {"x": 0.35, "y": 0.52, "w": 0.30, "h": 0.42},
+    52          "T6": {"x": 0.68, "y": 0.52, "w": 0.30, "h": 0.42},
+    53      }
+    54
+    55      pending_count = {k: None for k in zones}
+    56      pending_since = {k: 0.0 for k in zones}
+    57      last_sent_count = {k: None for k in zones}
+    58
+    59      min_interval = 1.0 / max(0.5, args.fps)
+    60      headers = {"X-CV-Secret": args.secret, "Content-Type": "application/json"}
+    61
+    62      while True:
+    63          cap = cv2.VideoCapture(src)
+    64          if not cap.isOpened():
+    65              raise SystemExit(f"Unable to open video source: {args.source}")
+    66
+    67          print(f"Streaming from {args.source} at ~{args.fps} FPS (imgsz={args.imgsz})...")
+    68          while True:
+    69              t0 = time.monotonic()
+    70              ok, frame = cap.read()
+    71              if not ok:
+    72                  break
+    73
+    74              h, w = frame.shape[:2]
+    75              is_glitched_frame = float(frame.mean()) < 8.0 or float(frame.std()) < 5.0
+    76              if is_glitched_frame:
+    77                  print(f"[GLITCH_SKIP] {args.camera_id}: low brightness/contrast frame detected; skipping count update")
+    78                  sleep_for = min_interval - (time.monotonic() - t0)
+    79                  if sleep_for > 0:
+    80                      time.sleep(sleep_for)
+    81                  continue
+    82              results = model.predict(frame, classes=[0], conf=args.conf, imgsz=args.imgsz, verbose=False)
+    83              boxes = []
+    84              if results and results[0].boxes is not None and len(results[0].boxes.xyxy) > 0:
+    85                  boxes = results[0].boxes.xyxy.cpu().numpy()
+    86
+    87              now = time.monotonic()
+    88              for tcode, zone in zones.items():
+    89                  detected = count_people_in_zone(boxes, w, h, zone)
+    90                  if pending_count[tcode] != detected:
+    91                      pending_count[tcode] = detected
+    92                      pending_since[tcode] = now
+    93                  elif (now - pending_since[tcode]) >= (args.empty_debounce_sec if detected == 0 else args.debounce_sec) and last_sent_count[tcode] != detected:
+    94                      payload = {"tableCode": tcode, "cameraId": args.camera_id, "occupantCount": int(detected)}
+    95                      try:
+    96                          resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
+    97                          if resp.ok:
+    98                              last_sent_count[tcode] = detected
+    99                              print(f"[SENT] {tcode} -> {detected} people ({resp.status_code})")
+   100                          else:
+   101                              print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")
+   102                      except requests.RequestException as exc:
+   103                          print(f"[NET_ERR] {tcode}: {exc}")
+   104              sleep_for = min_interval - (time.monotonic() - t0)
+   105              if sleep_for > 0:
+   106                  time.sleep(sleep_for)
+   107
+   108          cap.release()
+   109          if not args.loop:
+   110              break
+   111          time.sleep(1.0)
+   112
+   113
+   114  if __name__ == "__main__":
+   115      main()
+=== floor_tables ===
+ id | table_code | display_name |     status     | occupant_count 
+----+------------+--------------+----------------+----------------
+ 74 | T1         | Table 1      | FREE           |              0
+ 75 | T2         | Table 2      | OCCUPIED       |              1
+ 76 | T3         | Table 3      | OCCUPIED       |              1
+ 77 | T4         | Table 4      | FREE           |              0
+ 78 | T5         | Table 5      | NEEDS_CLEANING |              0
+(5 rows)
+
+Step 2: Patch cv_worker.py to Remove T6 & Suppress 404 Error Spam
+
+Let's update cv_worker.py cleanly so:
+
+    zones matches your active floor tables (T1–T5), removing "T6".
+
+    If any table code ever returns HTTP 404 (Table not found.), cv_worker.py logs it once (missing_404_tables) and skips spamming the same 404 error repeatedly during the run.
+
+Run this to patch and syntax-check cv_worker.py:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("cv_worker.py")
+src = p.read_text(encoding="utf-8")
+
+old_zones = '          "T6": {"x": 0.68, "y": 0.52, "w": 0.30, "h": 0.42},\n'
+assert old_zones in src, "T6 zone line not found"
+src = src.replace(old_zones, "", 1)
+
+old_state = '      last_sent_count = {k: None for k in zones}\n'
+new_state = (
+    '      last_sent_count = {k: None for k in zones}\n'
+    '      missing_404_tables = set()\n'
+)
+assert old_state in src, "last_sent_count line not found"
+src = src.replace(old_state, new_state, 1)
+
+old_err = """                      try:
+                          resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
+                          if resp.ok:
+                              last_sent_count[tcode] = detected
+                              print(f"[SENT] {tcode} -> {detected} people ({resp.status_code})")
+                          else:
+                              print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")"""
+
+new_err = """                      if tcode in missing_404_tables:
+                          continue
+                      try:
+                          resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
+                          if resp.ok:
+                              last_sent_count[tcode] = detected
+                              print(f"[SENT] {tcode} -> {detected} people ({resp.status_code})")
+                          elif resp.status_code == 404:
+                              missing_404_tables.add(tcode)
+                              print(f"[WARN_404] {tcode} not in floor_tables; suppressing repeat 404 spam: {resp.text}")
+                          else:
+                              print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")"""
+
+assert old_err in src, "requests.post block not found"
+src = src.replace(old_err, new_err, 1)
+
+p.write_text(src, encoding="utf-8")
+print("Patched cv_worker.py successfully.")
+PY
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "py_compile OK"
+Traceback (most recent call last):
+  File "<stdin>", line 7, in <module>
+AssertionError: T6 zone line not found
+py_compile OKs
+
+Step 3: Reset T1–T5 to a Clean FREE Baseline & Re-Run cv_worker.py
+
+Let's reset T1–T5 (id 74–78) cleanly first, then run cv_worker.py on temp/clip8_t3_departure.mp4 and check floor_tables afterward:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = COALESCE(ended_at, NOW()), duration_seconds = COALESCE(duration_seconds, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)), cleaned_at = COALESCE(cleaned_at, NOW()) WHERE table_id BETWEEN 74 AND 78 AND (ended_at IS NULL OR cleaned_at IS NULL);" \
+  -c "UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = COALESCE(resolved_at, NOW()) WHERE table_id BETWEEN 74 AND 78 AND is_resolved = FALSE;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id BETWEEN 74 AND 78 RETURNING id, table_code, status, occupant_count;"' && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py \
+  --source temp/clip8_t3_departure.mp4 \
+  --camera-id cam_north \
+  --fps 2.5 \
+  --imgsz 416 \
+  --conf 0.45 \
+  --debounce-sec 1.5 && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT id, table_code, status, occupant_count, seated_at, needs_cleaning_since FROM public.floor_tables WHERE id BETWEEN 74 AND 78 ORDER BY id;"'
+   --source temp/clip8_t3_departure.mp4 \
+  --camera-id cam_north \
+  --fps 2.5 \
+  --imgsz 416 \
+  --conf 0.45 \
+  --debounce-sec 1.5 && \
+ 74 AND 78 ORDER BY id;"'de, status, occupant_count, seated_at, needs_cleaning_since FROM public.floor_tables WHERE id BETWEEN
+UPDATE 4
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 76 | T3         | FREE   |              0
+ 77 | T4         | FREE   |              0
+ 78 | T5         | FREE   |              0
+ 75 | T2         | FREE   |              0
+ 74 | T1         | FREE   |              0
+(5 rows)
+
+UPDATE 5
+Streaming from  
+
+Aha—the patch script stopped at assert old_zones in src because line 52 in your cv_worker.py has 10 leading spaces (          "T6": ...) whereas old_zones had 12 leading spaces, so cv_worker.py wasn't modified yet—meanwhile T1–T5 (id 74–78) were cleanly reset to FREE (occupant_count: 0)!
+Step 2 (Retry): Match Exact Indentation in cv_worker.py & Add missing_404_tables Guard
+
+Let's match the exact indentation from cv_worker.py (lines 46–57 and 95–103) using regex/line-aware matching so it doesn't trip over spaces, then run py_compile:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - <<'PY'
+import re
+from pathlib import Path
+
+p = Path("cv_worker.py")
+src = p.read_text(encoding="utf-8")
+
+updated_src, n_zones = re.subn(r'^[ \t]*"T6"\s*:\s*\{[^\n]*\n', "", src, flags=re.M)
+assert n_zones >= 1, "Could not find T6 entry in zones"
+
+state_pat = r'^([ \t]*)last_sent_count = \{k: None for k in zones\}\n'
+state_m = re.search(state_pat, updated_src, flags=re.M)
+assert state_m, "Could not find last_sent_count line"
+indent = state_m.group(1)
+updated_src = re.sub(
+    state_pat,
+    rf'\g<0>{indent}missing_404_tables = set()\n',
+    updated_src,
+    count=1,
+    flags=re.M,
+)
+
+post_pat = (
+    r'^([ \t]*)try:\n'
+    r'\1    resp = requests\.post\(args\.api_url, json=payload, headers=headers, timeout=5\)\n'
+    r'\1    if resp\.ok:\n'
+    r'\1        last_sent_count\[tcode\] = detected\n'
+    r'\1        print\(f"\[SENT\] \{tcode\} -> \{detected\} people \(\{resp\.status_code\}\)"\)\n'
+    r'\1    else:\n'
+    r'\1        print\(f"\[ERR\] \{tcode\} -> \{resp\.status_code\}: \{resp\.text\}"\)'
+)
+post_m = re.search(post_pat, updated_src, flags=re.M)
+assert post_m, "Could not find requests.post try/except block"
+bi = post_m.group(1)
+replacement_post = (
+    f"{bi}if tcode in missing_404_tables:\n"
+    f"{bi}    continue\n"
+    f"{bi}try:\n"
+    f"{bi}    resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)\n"
+    f"{bi}    if resp.ok:\n"
+    f"{bi}        last_sent_count[tcode] = detected\n"
+    f'{bi}        print(f"[SENT] {{tcode}} -> {{detected}} people ({{resp.status_code}})")\n'
+    f"{bi}    elif resp.status_code == 404:\n"
+    f"{bi}        missing_404_tables.add(tcode)\n"
+    f'{bi}        print(f"[WARN_404] {{tcode}} not in floor_tables; suppressing repeat 404 spam: {{resp.text}}")\n'
+    f"{bi}    else:\n"
+    f'{bi}        print(f"[ERR] {{tcode}} -> {{resp.status_code}}: {{resp.text}}")'
+)
+updated_src = re.sub(post_pat, replacement_post, updated_src, count=1, flags=re.M)
+
+p.write_text(updated_src, encoding="utf-8")
+print(f"Patched cv_worker.py successfully (removed {n_zones} T6 zone line(s)).")
+PY
+.venv_cv/bin/python -m py_compile cv_worker.py && echo "py_compile OK"
+Patched cv_worker.py successfully (removed 1 T6 zone line(s)).
+py_compile OK
+
+Step 3: Run cv_worker.py on clip8 & Inspect Resulting floor_tables State
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py \
+  --source temp/clip8_t3_departure.mp4 \
+  --camera-id cam_north \
+  --fps 2.5 \
+  --imgsz 416 \
+  --conf 0.45 \
+  --debounce-sec 1.5 && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT id, table_code, status, occupant_count, seated_at, needs_cleaning_since FROM public.floor_tables WHERE id BETWEEN 74 AND 78 ORDER BY id;"'
+  Streaming from temp/clip8_t3_departure.mp4 at ~2.5 FPS (imgsz=416)...
+[SENT] T3 -> 1 people (200)
+[SENT] T1 -> 0 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T2 -> 1 people (200)
+[SENT] T4 -> 0 people (200)
+[SENT] T2 -> 0 people (200)
+[SENT] T5 -> 1 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T2 -> 1 people (200)
+ id | table_code |     status     | occupant_count |         seated_at          |    needs_cleaning_since    
+----+------------+----------------+----------------+----------------------------+----------------------------
+ 74 | T1         | FREE           |              0 |                            | 
+ 75 | T2         | OCCUPIED       |              1 | 2026-12-12 09:56:52.761+00 | 
+ 76 | T3         | OCCUPIED       |              1 | 2026-12-12 09:53:17.949+00 | 
+ 77 | T4         | FREE           |              0 |                            | 
+ 78 | T5         | NEEDS_CLEANING |              0 | 2026-12-12 09:56:15.111+00 | 2026-12-12 09:56:41.942+00
+(5 rows)
+
+cv_worker.py compiled cleanly and ran against temp/clip8_t3_departure.mp4 with zero 404 spam—only clean [SENT] ... (200) telemetry lines came through.
+What Just Happened in cv_worker.py & PostgreSQL
+
+    Clean Worker Output: Removed T6 from zones and added missing_404_tables suppression so any unmapped table code (404) won't flood logs even on future floor layouts or videos.
+
+    Final State of T1–T5 (id 74–78):
+
+        T1 (74) and T4 (77): FREE (occupant_count: 0).
+
+        T2 (75) and T3 (76): OCCUPIED (occupant_count: 1, seated_at recorded).
+
+        T5 (78): NEEDS_CLEANING (occupant_count: 0, seated_at and needs_cleaning_since populated) after transitioning 1 -> 0 during the clip.
+
+Step 4: Reset T1–T5 to a Clean FREE Baseline & Check Next Steps
+
+Let's clean up T1–T5 (id 74–78) so any active sessions/alerts from this clip8 run are closed/resolved and all five tables are back to FREE:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = COALESCE(ended_at, NOW()), duration_seconds = COALESCE(duration_seconds, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)), cleaned_at = COALESCE(cleaned_at, NOW()) WHERE table_id BETWEEN 74 AND 78 AND (ended_at IS NULL OR cleaned_at IS NULL);" \
+  -c "UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = COALESCE(resolved_at, NOW()) WHERE table_id BETWEEN 74 AND 78 AND is_resolved = FALSE;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id BETWEEN 74 AND 78 RETURNING id, table_code, status, occupant_count;"'
+  UPDATE 6
+UPDATE 1
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 78 | T5         | FREE   |              0
+ 75 | T2         | FREE   |              0
+ 76 | T3         | FREE   |              0
+ 74 | T1         | FREE   |              0
+ 77 | T4         | FREE   |              0
+(5 rows)
+
+UPDATE 5

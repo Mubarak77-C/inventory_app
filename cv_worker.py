@@ -49,12 +49,12 @@ def main():
         "T3": {"x": 0.68, "y": 0.05, "w": 0.30, "h": 0.42},
         "T4": {"x": 0.02, "y": 0.52, "w": 0.30, "h": 0.42},
         "T5": {"x": 0.35, "y": 0.52, "w": 0.30, "h": 0.42},
-        "T6": {"x": 0.68, "y": 0.52, "w": 0.30, "h": 0.42},
     }
 
     pending_count = {k: None for k in zones}
     pending_since = {k: 0.0 for k in zones}
     last_sent_count = {k: None for k in zones}
+    missing_404_tables = set()
 
     min_interval = 1.0 / max(0.5, args.fps)
     headers = {"X-CV-Secret": args.secret, "Content-Type": "application/json"}
@@ -92,11 +92,16 @@ def main():
                     pending_since[tcode] = now
                 elif (now - pending_since[tcode]) >= (args.empty_debounce_sec if detected == 0 else args.debounce_sec) and last_sent_count[tcode] != detected:
                     payload = {"tableCode": tcode, "cameraId": args.camera_id, "occupantCount": int(detected)}
+                    if tcode in missing_404_tables:
+                        continue
                     try:
                         resp = requests.post(args.api_url, json=payload, headers=headers, timeout=5)
                         if resp.ok:
                             last_sent_count[tcode] = detected
                             print(f"[SENT] {tcode} -> {detected} people ({resp.status_code})")
+                        elif resp.status_code == 404:
+                            missing_404_tables.add(tcode)
+                            print(f"[WARN_404] {tcode} not in floor_tables; suppressing repeat 404 spam: {resp.text}")
                         else:
                             print(f"[ERR] {tcode} -> {resp.status_code}: {resp.text}")
                     except requests.RequestException as exc:

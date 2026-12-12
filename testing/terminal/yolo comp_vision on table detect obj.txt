@@ -13047,3 +13047,263 @@ docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_
   -c "UPDATE public.table_occupancy_sessions SET ended_at = COALESCE(ended_at, NOW()), duration_seconds = COALESCE(duration_seconds, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)), cleaned_at = COALESCE(cleaned_at, NOW()) WHERE table_id BETWEEN 74 AND 78 AND (ended_at IS NULL OR cleaned_at IS NULL);" \
   -c "UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = COALESCE(resolved_at, NOW()) WHERE table_id BETWEEN 74 AND 78 AND is_resolved = FALSE;" \
   -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id BETWEEN 74 AND 78 RETURNING id, table_code, status, occupant_count;"'
+
+  Inspect views/tableReservation.ejs Around else / Conditionals
+
+Let's print views/tableReservation.ejs with line numbers so we can see the exact lines around the syntax error:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+nl -ba views/tableReservation.ejs
+ 1  <!DOCTYPE html>
+     2  <html lang="en">
+     3  <head>
+     4  <meta charset="UTF-8" />
+     5  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+     6  <title><%= title %></title>
+     7  <style>
+     8  body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 20px; background: #0f172a; color: #e2e8f0; }
+     9      .page-box { max-width: 1280px; margin: 0 auto; }
+    10      .page-box { max-width: 1280px; margin: 0 auto; }
+    11  a { color: #38bdf8; text-decoration: none; }
+    12  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    13  .stats { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 18px; }
+    14      .stats .stat-card { flex: 1 1 220px; max-width: 300px; box-sizing: border-box; }
+    15  .stat-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px; }
+    16  .stat-val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    17  .panel { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 16px; margin-bottom: 18px; }
+    18  .form-inline { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+    19  label { display: block; font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+    20  input, select, button { padding: 8px 10px; border-radius: 6px; border: 1px solid #475569; background: #0f172a; color: #f8fafc; font-size: 13px; }
+    21  button { cursor: pointer; background: #0284c7; border-color: #0284c7; font-weight: 600; }
+    22  button.secondary { background: #334155; border-color: #475569; }
+    23  button.warn { background: #d97706; border-color: #d97706; color: #111827; }
+    24  .alerts { border-left: 4px solid #ef4444; background: #2a1418; }
+    25  .alert-item { padding: 8px 0; border-bottom: 1px solid #451a1f; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    26  .grid-board { display: grid; grid-template-columns: repeat(<%= Math.max(1, Math.min(layout.cols, tables.length || layout.cols)) %>, minmax(220px, 1fr))); gap: 14px; }
+    27  .t-card { border-radius: 10px; padding: 14px; border: 2px solid; background: #0f172a; }
+    28  .t-free { border-color: #22c55e; }
+    29  .t-occupied { border-color: #ef4444; }
+    30  .t-cleaning { border-color: #f59e0b; }
+    31  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    32  .b-free { background: #14532d; color: #86efac; }
+    33  .b-occupied { background: #7f1d1d; color: #fca5a5; }
+    34  .b-cleaning { background: #78350f; color: #fcd34d; }
+    35  .b-urgent { background: #dc2626; color: #ffffff; margin-left: 6px; }
+    36  .sim-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    37  table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    38  th, td { text-align: left; padding: 8px; border-bottom: 1px solid #334155; font-size: 13px; }
+    39  .flash { background: #064e3b; border: 1px solid #10b981; color: #a7f3d0; padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; }
+    40  </style>
+    41  </head>
+    42  <body>
+    43    <div class="page-box">
+    44  <div class="topbar">
+    45  <div>
+    46    <h1 style="margin:0;">Table Occupancy & Floor Control</h1>
+    47    <div style="font-size:13px;color:#94a3b8;margin-top:4px;">
+    48      <a href="/items">Back to Inventory</a> · Auto-refreshes every 15s
+    49    </div>
+    50  </div>
+    51  <div>
+    52    <% if (currentUser) { %>
+    53      <span style="font-size:13px;color:#cbd5e1;">Signed in as <strong><%= currentUser.username %></strong> (<%= currentUser.role %>)</span>
+    54    <% } %>
+    55  </div>
+    56  </div>
+    57
+    58  <% if (flashMessage) { %>
+    59  <div class="flash"><%= flashMessage %></div>
+    60  <% } %>
+    61
+    62  <div class="stats">
+    63  <div class="stat-card"><div>Free Tables</div><div class="stat-val" style="color:#4ade80;"><%= stats.freeCount %></div></div>
+    64  <div class="stat-card"><div>Occupied (Red)</div><div class="stat-val" style="color:#f87171;"><%= stats.occupiedCount %></div></div>
+    65  <div class="stat-card"><div>Needs Cleaning</div><div class="stat-val" style="color:#fbbf24;"><%= stats.cleaningCount %></div></div>
+    66  <div class="stat-card"><div>Seated Guests</div><div class="stat-val"><%= stats.activeGuests %></div></div>
+    67  </div>
+    68
+    69  <details class="panel">
+    70  <summary style="cursor:pointer;font-weight:700;font-size:16px;">Floor Layout Builder (Admin Only — Click to Expand)</summary>
+    71  <p style="font-size:12px;color:#94a3b8;margin:8px 0 12px;">Blocked automatically if any table is occupied/cleaning or has open alerts unless Force Reset is checked.</p>
+    72  <details class="panel">
+    73    <summary style="cursor:pointer;font-weight:700;font-size:16px;">Floor Layout Builder (Admin Only — Click to Expand)</summary>
+    74    <p style="font-size:12px;color:#94a3b8;margin:8px 0 12px;">Blocked automatically if any table is occupied/cleaning or has open alerts unless Force Reset is checked.</p>
+    75    <form class="form-inline" action="/tableReservation/layout" method="POST">
+    76    <div>
+    77      <label for="tableCount">Table Count</label>
+    78      <input id="tableCount" name="tableCount" type="number" min="1" max="60" value="<%= layout.tableCount %>" required />
+    79    </div>
+    80    <div>
+    81      <label for="rows">Rows</label>
+    82      <input id="rows" name="rows" type="number" min="1" max="12" value="<%= layout.rows %>" required />
+    83    </div>
+    84    <div>
+    85      <label for="cols">Columns</label>
+    86      <input id="cols" name="cols" type="number" min="1" max="12" value="<%= layout.cols %>" required />
+    87    </div>
+    88    <div>
+    89      <label for="defaultCapacity">Seats / Table</label>
+    90      <input id="defaultCapacity" name="defaultCapacity" type="number" min="1" max="20" value="<%= layout.defaultCapacity %>" required />
+    91    </div>
+    92    <div>
+    93      <label for="cameraSource">Camera Source</label>
+    94      <input id="cameraSource" name="cameraSource" type="text" value="<%= layout.cameraSource %>" />
+    95    </div>
+    96    <label style="display:flex;align-items:center;gap:6px;margin:0 6px;color:#fbbf24;">
+    97      <input type="checkbox" name="forceReset" value="yes" /> Force Reset
+    98    </label>
+    99    <button type="submit">Build Grid</button>
+   100  </form>
+   101  </details>
+   102  <% } else { %>
+   103    <% activeAlerts.forEach(function(a) { %>
+   104      <div class="alert-item">
+   105        <div>
+   106          <span class="badge <%= a.alert_type === 'UNSERVED_5MIN' ? 'b-urgent' : 'b-cleaning' %>"><%= a.alert_type %></span>
+   107          <span style="margin-left:8px;"><%= a.message %></span>
+   108        </div>
+   109        <form action="/tableReservation/<%= a.table_id %>/acknowledge" method="POST" style="margin:0;">
+   110          <input type="hidden" name="action" value="<%= a.alert_type === 'UNSERVED_5MIN' ? 'serve' : 'clean' %>" />
+   111          <button type="submit" class="secondary"><%= a.alert_type === 'UNSERVED_5MIN' ? 'Mark Served' : 'Mark Cleaned' %></button>
+   112        </form>
+   113      </div>
+   114    <% }); %>
+   115  <% } %>
+   116  </div>
+   117
+   118  <div class="panel">
+   119  <h2 style="margin-top:0;font-size:16px;">Next-Table-Free Prediction (Host Queue Helper)</h2>
+   120  <% if (prediction && prediction.nextTable) { %>
+   121    <div style="font-size:14px;">
+   122      Likely next free: <strong><%= prediction.nextTable.table_code %></strong> (<%= prediction.nextTable.occupant_count %> guests, seated <%= formatDuration(prediction.nextTable.elapsed_seconds) %>) — est. <strong>~<%= formatDuration(prediction.nextTable.est_remaining_seconds) %></strong> remaining (avg turn: <%= formatDuration(prediction.avgTurnSeconds) %>).
+   123    </div>
+   124  <% } else { %>
+   125    <div style="font-size:13px;color:#94a3b8;">No occupied tables right now; free tables are available immediately.</div>
+   126  <% } %>
+   127  </div>
+   128
+   129  <div class="panel">
+   130  <h2 style="margin-top:0;font-size:16px;">Live Floor Grid (<%= layout.rows %> Rows × <%= layout.cols %> Cols · <%= tables.length %> Tables)</h2>
+   131  <div class="grid-board">
+   132    <% tables.forEach(function(t) {
+   133         const cls = t.status === 'FREE' ? 't-free' : (t.status === 'OCCUPIED' ? 't-occupied' : 't-cleaning');
+   134         const bCls = t.status === 'FREE' ? 'b-free' : (t.status === 'OCCUPIED' ? 'b-occupied' : 'b-cleaning');
+   135    %>
+   136      <div class="t-card <%= cls %>">
+   137        <div style="display:flex;justify-content:space-between;align-items:center;">
+   138          <strong><%= t.table_code %> · <%= t.display_name %></strong>
+   139          <span class="badge <%= bCls %>"><%= t.status %></span>
+   140        </div>
+   141        <% if (t.status === 'OCCUPIED' && t.occupant_count > t.capacity) { %>
+   142              <div style="margin-top:6px;"><span class="badge b-cleaning">EXTRA CHAIRS (+<%= t.occupant_count - t.capacity %> OVER <%= t.capacity %> CAP)</span></div>
+   143            <% } %>
+   144            <% if (t.is_unserved_5min) { %>
+   145          <div style="margin-top:6px;"><span class="badge b-urgent">5+ MIN UNSERVED</span></div>
+   146        <% } %>
+   147        <div style="font-size:12px;color:#cbd5e1;margin-top:8px;">
+   148          Guests: <strong><%= t.occupant_count %></strong> / <%= t.capacity %> cap<br />
+   149          <% if (t.status === 'OCCUPIED') { %>
+   150            Seated Timer: <strong><%= formatDuration(t.seated_seconds) %></strong>
+   151          <% } else if (t.status === 'NEEDS_CLEANING') { %>
+   152            Waiting to Clean: <strong><%= formatDuration(t.cleaning_seconds) %></strong>
+   153          <% } else { %>
+   154            Ready for guests
+   155          <% } %>
+   156          <br /><span style="color:#64748b;">Cam: <%= t.camera_source %> (R<%= t.grid_row %>C<%= t.grid_col %>)</span>
+   157        </div>
+   158
+   159        <form class="sim-row" action="/tableReservation/<%= t.id %>/simulate" method="POST">
+   160          <input type="number" name="occupantCount" min="1" max="20" value="<%= Math.max(1, t.occupant_count || 2) %>" style="width:54px;" title="Guest count" />
+   161          <button type="submit" name="status" value="OCCUPIED">Seat</button>
+   162          <button type="submit" name="status" value="NEEDS_CLEANING" class="warn">Empty / Clean</button>
+   163          <button type="submit" name="status" value="FREE" class="secondary">Free</button>
+   164        </form>
+   165
+   166        <% if (t.status === 'OCCUPIED' && !t.waiter_acknowledged_at) { %>
+   167          <form action="/tableReservation/<%= t.id %>/acknowledge" method="POST" style="margin-top:6px;">
+   168            <input type="hidden" name="action" value="serve" />
+   169            <button type="submit" class="secondary" style="width:100%;">Acknowledge Waiter Service</button>
+   170          </form>
+   171        <% } %>
+   172      </div>
+   173    <% }); %>
+   174  </div>
+   175  </div>
+   176
+   177  <div class="panel">
+   178  <h2 style="margin-top:0;font-size:16px;">Weekly Peak-Hour & Waiter Staffing Analytics (Last 7 Days)</h2>
+   179  <% if (!weeklyPeak || weeklyPeak.length === 0) { %>
+   180    <div style="font-size:13px;color:#94a3b8;">Seat and clear tables to build weekly peak-hour history.</div>
+   181  <% } else { %>
+   182    <table>
+   183      <thead>
+   184        <tr><th>Day</th><th>Hour</th><th>Sessions</th><th>Avg Duration</th><th>Peak Guests</th></tr>
+   185      </thead>
+   186      <tbody>
+   187        <% weeklyPeak.forEach(function(w) { %>
+   188          <tr>
+   189            <td><%= w.day_name %></td>
+   190            <td><%= String(w.hour_of_day).padStart(2, '0') %>:00</td>
+   191            <td><%= w.session_count %></td>
+   192            <td><%= w.avg_minutes %> min</td>
+   193            <td><%= w.total_guests %></td>
+   194          </tr>
+   195        <% }); %>
+   196      </tbody>
+   197    </table>
+   198  <% } %>
+   199  </div>
+   200
+   201  <script>
+   202  setTimeout(function () { window.location.reload(); }, 15000);
+   203  </script>
+   204  </body>
+   205  </html>
+   Fix views/tableReservation.ejs & Verify Rendering
+
+Run this to remove the duplicate layout-builder block, fix the orphan <% } else { %> on line 102, and check EJS compilation:
+
+SyntaxError: Missing catch or finally after try in /app/views/tableReservation.ejs while compiling ejs
+
+If the above error is not helpful, you may want to try EJS-Lint:
+https://github.com/RyanZim/EJS-Lint
+Or, if you meant to create an async function, pass `async: true` as an option.
+    at new Function (<anonymous>)
+    at Template.compile (/app/node_modules/ejs/lib/cjs/ejs.js:613:18)
+    at Object.compile (/app/node_modules/ejs/lib/cjs/ejs.js:354:18)
+    at handleCache (/app/node_modules/ejs/lib/cjs/ejs.js:210:16)
+    at tryHandleCache (/app/node_modules/ejs/lib/cjs/ejs.js:247:22)
+    at ejs.renderFile [as engine] (/app/node_modules/ejs/lib/cjs/ejs.js:422:12)
+    at View.render (/app/node_modules/express/lib/view.js:139:8)
+    at tryRender (/app/node_modules/express/lib/application.js:627:10)
+    at Function.render (/app/node_modules/express/lib/application.js:574:3)
+    at ServerResponse.render (/app/node_modules/express/lib/response.js:920:7)
+
+    Step 1: Inspect All <% ... %> Scriptlet Tags in views/tableReservation.ejs
+
+Let's print every line containing <% or %> (with line numbers) so we see the exact try / if / else / loop tags in views/tableReservation.ejs:
+
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+.venv_cv/bin/python - <<'PY'
+from pathlib import Path
+
+p = Path("views/tableReservation.ejs")
+src = p.read_text(encoding="utf-8")
+
+src = src.replace("minmax(220px, 1fr)))", "minmax(220px, 1fr))", 1)
+
+target = "<% activeAlerts.forEach(function(a) { %>"
+guard = (
+    '<% if (!activeAlerts || activeAlerts.length === 0) { %>\n'
+    '  <div style="font-size:13px;color:#94a3b8;">No active alerts right now.</div>\n'
+    '<% } else { %>\n'
+    '  <% activeAlerts.forEach(function(a) { %>'
+)
+assert target in src, "Expected activeAlerts.forEach line not found"
+src = src.replace(target, guard, 1)
+
+p.write_text(src, encoding="utf-8")
+print("Updated views/tableReservation.ejs successfully.")
+PY
+node -e 'const fs = require("fs"), ejs = require("ejs"); ejs.compile(fs.readFileSync("views/tableReservation.ejs", "utf8"), { filename: "views/tableReservation.ejs" }); console.log("EJS compile OK");' && \
+docker-compose up -d --build

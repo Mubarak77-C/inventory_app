@@ -12961,3 +12961,89 @@ UPDATE 1
 (5 rows)
 
 UPDATE 5
+
+All five tables (T1–T5, IDs 74–78) are cleanly back in FREE (occupant_count = 0) with 6 session rows updated, 1 alert resolved, and 5 floor_tables rows reset.
+Where Everything Stands Now
+
+    cv_worker.py Hardened: T6 is removed from the default zones dictionary and missing_404_tables suppresses repeated 404 logs on any unmapped table code, scaling cleanly across future test runs and clips.
+
+    End-to-End Telemetry Verified: Multi-camera Math.max merging, 15-second window expiry, seating (OCCUPIED), departure (NEEDS_CLEANING), alert creation/resolution, auth gating on /tableReservation/:id/acknowledge, authenticated action=clean, and live cv_worker.py streaming (clip8) have all been verified and cleaned up.
+
+    ####
+    test another clip (such as temp/clip7_t1_2seated_t2_arrival.mp4), check the browser UI on /tableReservation
+    Step 1: Run cv_worker.py on temp/clip7_t1_2seated_t2_arrival.mp4 & Check DB State
+
+Run the worker on clip7 (T1 seating + T2 arrival) and query floor_tables, open table_occupancy_sessions, and active table_alerts right after:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+.venv_cv/bin/python cv_worker.py \
+  --source temp/clip7_t1_2seated_t2_arrival.mp4 \
+  --camera-id cam_north \
+  --fps 2.5 \
+  --imgsz 416 \
+  --conf 0.45 \
+  --debounce-sec 1.5 && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "SELECT id, table_code, status, occupant_count, seated_at, needs_cleaning_since, waiter_acknowledged_at FROM public.floor_tables WHERE id BETWEEN 74 AND 78 ORDER BY id;" \
+  -c "SELECT id, table_id, started_at, ended_at, peak_guests, cleaned_at FROM public.table_occupancy_sessions WHERE table_id BETWEEN 74 AND 78 ORDER BY id DESC LIMIT 6;" \
+  -c "SELECT id, table_id, alert_type, is_resolved, created_at FROM public.table_alerts WHERE is_resolved = FALSE ORDER BY id DESC;"'
+  Streaming from temp/clip7_t1_2seated_t2_arrival.mp4 at ~2.5 FPS (imgsz=416)...
+[SENT] T2 -> 1 people (200)
+[SENT] T3 -> 1 people (200)
+[SENT] T1 -> 0 people (200)
+[SENT] T4 -> 0 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T5 -> 1 people (200)
+[SENT] T2 -> 0 people (200)
+[SENT] T5 -> 0 people (200)
+[SENT] T2 -> 1 people (200)
+[SENT] T2 -> 0 people (200)
+ id | table_code |     status     | occupant_count |         seated_at          |    needs_cleaning_since    | waiter_acknowledged_at 
+----+------------+----------------+----------------+----------------------------+----------------------------+------------------------
+ 74 | T1         | FREE           |              0 |                            |                            | 
+ 75 | T2         | NEEDS_CLEANING |              0 | 2026-12-12 10:02:46.007+00 | 2026-12-12 10:04:30.965+00 | 
+ 76 | T3         | OCCUPIED       |              1 | 2026-12-12 10:01:44.352+00 |                            | 
+ 77 | T4         | FREE           |              0 |                            |                            | 
+ 78 | T5         | NEEDS_CLEANING |              0 | 2026-12-12 10:02:05.035+00 | 2026-12-12 10:02:36.429+00 | 
+(5 rows)
+
+ id  | table_id |         started_at         |           ended_at            | peak_guests |          cleaned_at          
+-----+----------+----------------------------+-------------------------------+-------------+------------------------------
+ 118 |       75 | 2026-12-12 10:02:46.007+00 | 2026-12-12 10:04:30.96461+00  |           1 | 
+ 117 |       78 | 2026-12-12 10:02:05.035+00 | 2026-12-12 10:02:36.428467+00 |           1 | 
+ 116 |       76 | 2026-12-12 10:01:44.352+00 |                               |           1 | 
+ 115 |       75 | 2026-12-12 10:01:44.23+00  | 2026-12-12 10:02:07.442436+00 |           1 | 
+ 114 |       75 | 2026-12-12 09:56:52.761+00 | 2026-12-12 09:58:49.86177+00  |           1 | 2026-12-12 09:58:49.86177+00
+ 113 |       78 | 2026-12-12 09:56:15.111+00 | 2026-12-12 09:56:41.941295+00 |           1 | 2026-12-12 09:58:49.86177+00
+(6 rows)
+
+ id  | table_id |   alert_type   | is_resolved |          created_at           
+-----+----------+----------------+-------------+-------------------------------
+ 102 |       75 | NEEDS_CLEANING | f           | 2026-12-12 10:04:30.96461+00
+ 101 |       78 | NEEDS_CLEANING | f           | 2026-12-12 10:02:36.428467+00
+(2 rows)
+
+SyntaxError: Unexpected token 'else' in /app/views/tableReservation.ejs while compiling ejs
+
+If the above error is not helpful, you may want to try EJS-Lint:
+https://github.com/RyanZim/EJS-Lint
+Or, if you meant to create an async function, pass `async: true` as an option.
+    at new Function (<anonymous>)
+    at Template.compile (/app/node_modules/ejs/lib/cjs/ejs.js:613:18)
+    at Object.compile (/app/node_modules/ejs/lib/cjs/ejs.js:354:18)
+    at handleCache (/app/node_modules/ejs/lib/cjs/ejs.js:210:16)
+    at tryHandleCache (/app/node_modules/ejs/lib/cjs/ejs.js:247:22)
+    at ejs.renderFile [as engine] (/app/node_modules/ejs/lib/cjs/ejs.js:422:12)
+    at View.render (/app/node_modules/express/lib/view.js:139:8)
+    at tryRender (/app/node_modules/express/lib/application.js:627:10)
+    at Function.render (/app/node_modules/express/lib/application.js:574:3)
+    at ServerResponse.render (/app/node_modules/express/lib/response.js:920:7)
+
+    Step 3: Reset Test State After Checking the UI
+
+Once you finish inspecting the UI, reset T1–T5 (id 74–78) back to FREE so your floor is clean for future runs:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+docker exec -i inventory_postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  -c "UPDATE public.table_occupancy_sessions SET ended_at = COALESCE(ended_at, NOW()), duration_seconds = COALESCE(duration_seconds, GREATEST(0, EXTRACT(EPOCH FROM (NOW() - started_at))::int)), cleaned_at = COALESCE(cleaned_at, NOW()) WHERE table_id BETWEEN 74 AND 78 AND (ended_at IS NULL OR cleaned_at IS NULL);" \
+  -c "UPDATE public.table_alerts SET is_resolved = TRUE, resolved_at = COALESCE(resolved_at, NOW()) WHERE table_id BETWEEN 74 AND 78 AND is_resolved = FALSE;" \
+  -c "UPDATE public.floor_tables SET status = '\''FREE'\'', occupant_count = 0, needs_cleaning_since = NULL, seated_at = NULL, waiter_acknowledged_at = NULL, updated_at = NOW() WHERE id BETWEEN 74 AND 78 RETURNING id, table_code, status, occupant_count;"'

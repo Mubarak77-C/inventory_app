@@ -13505,3 +13505,28 @@ Multi-camera merging, 15s window expiry, and the FREE baseline reset all passed:
     Expiry (10:47:20.203Z): After sleep 16, cam_north expired from the 15s window, so cam_south (rawOccupantCount: 1) reported activeCamerasInWindow: 1, mergedOccupantCount: 1, and updated occupant_count to 1 while preserving the original seated_at.
 
     Cleanup: Two sessions were closed, zero unresolved alerts remained, and T1–T5 (74–78) returned to FREE with occupant_count: 0.
+
+    Step 4 (#4 from Checklist): Audit git status & git diff
+
+Now let's review your working tree and diffs across the modified tableReservation and CV files to spot any stray edits, debug statements, or unmerged changes before wrapping up:
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+git status -s && \
+git diff --stat && \
+git diff views/tableReservation.ejs cv_worker.py controllers/tableController.js models/tableModel.js
+
+ M "testing/terminal/yolo comp_vision on table detect obj.txt"
+ testing/terminal/yolo comp_vision on table detect obj.txt | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+ cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+git status && \
+git diff --stat views/tableReservation.ejs cv_worker.py controllers/tableController.js models/tableModel.js routes/tableRouter.js
+On branch dev
+Your branch is up to date with 'origin/dev'.
+
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+        modified:   testing/terminal/yolo comp_vision on table detect obj.txt
+
+no changes added to commit (use "git add" and/or "git commit -a")

@@ -13454,3 +13454,54 @@ HTTP 302
 UPDATE 1
 UPDATE 1
 
+That test revealed an important detail: curl got HTTP 302 (redirected to /login) because no login session cookie was passed, so showTableReservation did not run evaluateTimersAndAlerts()—which is why session 120 stayed open until your cleanup UPDATE ran. In a real deployment, timer/expiry checks should also run on a background interval rather than only when /tableReservation loads.
+Step 3 (#3 from Checklist): Test Multi-Camera Merge/Expiry (15s Window) & Glitch Frame Skip
+Now let's verify multi-camera Math.max merging, 15-second window expiry, and cv_worker.py glitch/404 handling in a clean sequence:
+1
+Send Two Overlapping Camera Counts Within 15 Seconds
+Requires running Node server + .env
+
+Post occupantCount: 2 from cam_north on T1, immediately followed by occupantCount: 1 from cam_south on T1.
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_north","occupantCount":2}' && echo "" && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":1}' && echo ""
+  {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-12T10:46:27.130Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-12T10:46:27.128Z"},"telemetry":{"cameraId":"cam_north","rawOccupantCount":2,"mergedOccupantCount":2,"activeCamerasInWindow":1}}
+{"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":2,"seated_at":"2026-12-12T10:46:27.130Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-12T10:46:27.190Z"},"telemetry":{"cameraId":"cam_south","rawOccupantCount":1,"mergedOccupantCount":2,"activeCamerasInWindow":2}}
+
+2.Wait Past 15 Seconds & Verify Stale Camera Expiry:~16s wait.Sleep 16 seconds so cam_north's reading ages past the 15000ms window, then send occupantCount: 1 from cam_south
+cd /home/ubuntu/js_code/the_odin_js/JS_Advance/nodejs/inventory-app && \
+set -a && source .env && set +a && \
+sleep 16 && \
+curl -s -X POST http://localhost:3000/api/cv/table-telemetry \
+  -H "Content-Type: application/json" \
+  -H "X-CV-Secret: $CV_API_SECRET" \
+  -d '{"tableCode":"T1","cameraId":"cam_south","occupantCount":1}' && echo ""
+  {"ok":true,"table":{"id":74,"table_code":"T1","display_name":"Table 1","grid_row":1,"grid_col":1,"layout_rows":2,"layout_cols":3,"capacity":4,"status":"OCCUPIED","occupant_count":1,"seated_at":"2026-12-12T10:46:27.130Z","waiter_acknowledged_at":null,"needs_cleaning_since":null,"camera_source":"virtual-cam-1","camera_zone":{"h":0.5,"w":0.333,"x":0,"y":0},"updated_at":"2026-12-12T10:47:20.203Z"},"telemetry":{"cameraId":"cam_south","rawOccupantCount":1,"mergedOccupantCount":1,"activeCamerasInWindow":1}}
+
+  3.Reset T1–T5 to Clean FREE Baseline:PostgreSQL cleanup.Close any open test session and reset T1–T5 (id 74–78) back to FREE with occupant_count = 0.
+  UPDATE 2
+UPDATE 0
+ id | table_code | status | occupant_count 
+----+------------+--------+----------------
+ 76 | T3         | FREE   |              0
+ 77 | T4         | FREE   |              0
+ 78 | T5         | FREE   |              0
+ 75 | T2         | FREE   |              0
+ 74 | T1         | FREE   |              0
+(5 rows)
+
+UPDATE 5
+Multi-camera merging, 15s window expiry, and the FREE baseline reset all passed:
+
+    Overlap (10:46:27.190Z): cam_south (rawOccupantCount: 1) arrived while cam_north (2) was active, reporting activeCamerasInWindow: 2, mergedOccupantCount: 2, and occupant_count: 2 while keeping seated_at at 10:46:27.130Z.
+
+    Expiry (10:47:20.203Z): After sleep 16, cam_north expired from the 15s window, so cam_south (rawOccupantCount: 1) reported activeCamerasInWindow: 1, mergedOccupantCount: 1, and updated occupant_count to 1 while preserving the original seated_at.
+
+    Cleanup: Two sessions were closed, zero unresolved alerts remained, and T1–T5 (74–78) returned to FREE with occupant_count: 0.
